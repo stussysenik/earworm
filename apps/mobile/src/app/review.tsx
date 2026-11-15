@@ -1,0 +1,393 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { WebView } from 'react-native-webview';
+import { useAudioPlayer } from 'expo-audio';
+import { Ionicons } from '@expo/vector-icons';
+import { spacing, radius, target } from '@earworm/ui';
+import {
+  parseCardPayload,
+  recordReview,
+  getDueCards,
+  getSegmentStrategy,
+  getSnippetSeconds,
+  flagAudioMatch,
+  type DueRow,
+} from '@/lib/db';
+import { previewSchedule, type Grade } from '@earworm/core';
+import { A11yPressable } from '@/components/A11yPressable';
+import { MysteryArtwork, TrackArtwork } from '@/components/TrackArtwork';
+import { Waveform } from '@/components/Waveform';
+import { resolveYouTubeId, type AudioResolution } from '@/lib/audio';
+import { getDemoAudioUri } from '@/lib/demoAudio';
+import { useTokens } from '@/theme';
+
+type Phase = 'listen' | 'revealed';
+
+const GRADES: Array<{ grade: Grade; label: string }> = [
+  { grade: 'again', label: 'AGAIN' },
+  { grade: 'hard', label: 'HARD' },
+  { grade: 'good', label: 'GOOD' },
+  { grade: 'easy', label: 'EASY' },
+];
+
+export default function ReviewScreen() {
+  const t = useTokens();
+  const strategy = useMemo(() => getSegmentStrategy(), []);
+  const snippetSeconds = useMemo(() => getSnippetSeconds(), []);
+
+  const [queue] = useState<DueRow[]>(() => getDueCards(new Date(), strategy, 100));
+  const [index, setIndex] = useState(0);
+  const [phase, setPhase] = useState<Phase>('listen');
+  const [playing, setPlaying] = useState(false);
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const [audio, setAudio] = useState<AudioResolution | null>(null);
+  const [done, setDone] = useState(0);
+  const [flagged, setFlagged] = useState(false);
+  const [demoUri, setDemoUri] = useState<string | null>(null);
+  const player = useAudioPlayer(demoUri ? { uri: demoUri } : null);
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const current = queue[index] ?? null;
+
+  // Fresh card payload per step of the queue (FSRS history is per song).
+  useEffect(() => {
+    setPhase('listen');
+    setPlaying(false);
+    setElapsedMs(0);
+    setAudio(null);
+    setFlagged(false);
+    setDemoUri(null);
+    if (!current) return;
+    resolveYouTubeId(current.track_id, current.title, current.artist).then(setAudio);
+    getDemoAudioUri(`${current.track_id}:${current.segment_index}`).then(setDemoUri);
+  }, [current?.track_id, current?.segment_index]);
+
+  // Demo audio pauses/resumes natively; YouTube pause remounts the hidden
+  // player (resume restarts the 15s snippet) — known tradeoff, see journal.
+  useEffect(() => {
+    const wantsDemo = audio?.source === 'demo' || flagged;
+    if (wantsDemo) {
+      if (playing) player.play();
+      else player.pause();
+    }
+    // player reference changes when the card's demo wav loads
+  }, [playing, audio?.source, flagged, player]);
+
+  useEffect(() => {
+    const tick = 100;
+    if (playing) {
+      timer.current = setInterval(() => {
+        setElapsedMs((value) => {
+          const next = value + tick;
+          if (next >= snippetSeconds * 1000) {
+            setPlaying(false);
+            return snippetSeconds * 1000;
+          }
+          return next;
+        });
+      }, tick);
+    }
+    return () => {
+      if (timer.current) clearInterval(timer.current);
+      timer.current = null;
+    };
+  }, [playing, snippetSeconds]);
+
+  const grade = useCallback(
+    (value: Grade) => {
+      if (!current || phase !== 'revealed') return;
+      recordReview({
+        trackId: current.track_id,
+        segmentIndex: current.segment_index,
+        grade: value,
+        audioSource: audio?.source === 'youtube' && !flagged ? 'youtube' : 'demo',
+        strategy,
+        now: new Date(),
+      });
+      setDone((n) => n + 1);
+      setIndex((i) => i + 1);
+    },
+    [current, phase, audio, flagged, strategy],
+  );
+
+  if (!current) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: t.bg,
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: spacing.lg,
+        }}
+      >
+        <Text style={{ color: t.accent, fontSize: 64 }}>●</Text>
+        <Text
+          style={{
+            color: t.ink,
+            fontSize: 30,
+            fontWeight: '800',
+            marginTop: spacing.md,
+            textAlign: 'center',
+          }}
+        >
+          {done > 0 ? 'Day stamped.' : 'Deck clear.'}
+        </Text>
+        <Text style={{ color: t.muted, fontSize: 14, marginTop: spacing.sm, textAlign: 'center' }}>
+          {done > 0
+            ? `${done} card${done === 1 ? '' : 's'} graded this session.`
+            : 'Nothing due right now.'}
+        </Text>
+        <A11yPressable
+          label="See the stamp card"
+          onPress={() => router.replace('/streak')}
+          style={{
+            marginTop: spacing.xl,
+            height: 56,
+            paddingHorizontal: spacing.xl,
+            borderRadius: radius.md,
+            backgroundColor: t.accent,
+            justifyContent: 'center',
+          }}
+        >
+          <Text style={{ color: t.onAccent, fontWeight: '800', letterSpacing: 2 }}>
+            STAMPS
+          </Text>
+        </A11yPressable>
+        <A11yPressable
+          label="Back to the deck"
+          onPress={() => router.replace('/')}
+          style={{ marginTop: spacing.sm, height: target, justifyContent: 'center' }}
+        >
+          <Text style={{ color: t.muted, fontWeight: '600' }}>Back to deck</Text>
+        </A11yPressable>
+      </View>
+    );
+  }
+
+  const card = parseCardPayload(current.payload);
+  const previews = previewSchedule(card, new Date());
+  const progress = elapsedMs / (snippetSeconds * 1000);
+  const remaining = Math.max(0, Math.ceil(snippetSeconds - elapsedMs / 1000));
+
+  return (
+    <View style={{ flex: 1, backgroundColor: t.bg }}>
+      {/* YouTube audio: audio-only iframe in a ≥200px² WebView, hidden off-screen.
+          Mounting starts the snippet; pause unmounts, resume restarts it. */}
+      {audio?.youtubeId && audio?.source === 'youtube' && !flagged && playing && (
+        <WebView
+          originWhitelist={['*']}
+          source={{
+            uri: `https://www.youtube.com/embed/${audio.youtubeId}?autoplay=1&playsinline=1`,
+          }}
+          mediaPlaybackRequiresUserAction={false}
+          allowsInlineMediaPlayback
+          style={{ position: 'absolute', width: 220, height: 220, top: -240 }}
+        />
+      )}
+
+      <View
+        style={{
+          paddingHorizontal: spacing.lg,
+          paddingTop: 56,
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          borderBottomWidth: 1,
+          borderBottomColor: t.line,
+          paddingBottom: spacing.md,
+        }}
+      >
+        <A11yPressable
+          label="End session and go back"
+          onPress={() => router.back()}
+          style={{ height: target, width: target, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Ionicons name="close" size={26} color={t.muted} />
+        </A11yPressable>
+        <Text
+          style={{
+            color: t.faint,
+            fontFamily: 'Menlo',
+            fontSize: 11,
+            letterSpacing: 1.6,
+          }}
+        >
+          CARD {index + 1}/{queue.length} · {done} GRADED
+        </Text>
+        <A11yPressable
+          label="Report wrong song audio"
+          onPress={() => {
+            flagAudioMatch(current.track_id);
+            setFlagged(true);
+            setAudio((prev) =>
+              prev
+                ? { ...prev, youtubeId: null, source: 'demo', flagged: true }
+                : { youtubeId: null, confidence: 0, flagged: true, source: 'demo' },
+            );
+            Alert.alert(
+              'Noted',
+              'Wrong match flagged on this device. You will hear demo audio for this card.',
+            );
+          }}
+          style={{ height: target, minWidth: target, justifyContent: 'center' }}
+        >
+          <Text style={{ color: t.faint, fontSize: 11, textDecorationLine: 'underline' }}>
+            wrong song?
+          </Text>
+        </A11yPressable>
+      </View>
+
+      <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.xl, flex: 1 }}>
+        <View style={{ alignItems: 'center' }}>
+          {phase === 'listen' ? (
+            <MysteryArtwork size={120} />
+          ) : (
+            <TrackArtwork title={current.title} size={120} />
+          )}
+          <Text
+            accessibilityLiveRegion="polite"
+            numberOfLines={1}
+            style={{
+              color: t.ink,
+              fontSize: phase === 'listen' ? 15 : 22,
+              fontWeight: '700',
+              marginTop: spacing.md,
+              textAlign: 'center',
+            }}
+          >
+            {phase === 'listen' ? 'Unknown track' : current.title}
+          </Text>
+          {phase === 'revealed' && (
+            <Text style={{ color: t.muted, fontSize: 15, marginTop: 4 }}>
+              {current.artist}
+            </Text>
+          )}
+          {audio?.source === 'demo' && !flagged && (
+            <Text
+              style={{
+                color: t.faint,
+                fontSize: 9,
+                letterSpacing: 1.5,
+                fontFamily: 'Menlo',
+                marginTop: 6,
+              }}
+            >
+              DEMO AUDIO
+            </Text>
+          )}
+        </View>
+
+        <View style={{ marginTop: spacing.lg }}>
+          <Waveform seed={`${current.track_id}:${current.segment_index}`} progress={progress} height={96} />
+        </View>
+
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: spacing.lg,
+            marginTop: spacing.sm,
+          }}
+        >
+          <A11yPressable
+            label={playing ? 'Pause snippet' : `Play snippet, ${snippetSeconds} seconds`}
+            onPress={() => setPlaying((v) => !v)}
+            style={{
+              width: 64,
+              height: 64,
+              borderRadius: 32,
+              borderWidth: 1.5,
+              borderColor: t.accent,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Ionicons name={playing ? 'pause' : 'play'} size={28} color={t.accent} />
+          </A11yPressable>
+          <Text
+            accessibilityLabel={`${remaining} seconds remaining`}
+            style={{
+              color: t.ink,
+              fontSize: 44,
+              fontWeight: '800',
+              fontFamily: 'Menlo',
+              minWidth: 64,
+              textAlign: 'center',
+            }}
+          >
+            0:{String(remaining).padStart(2, '0')}
+          </Text>
+        </View>
+      </View>
+
+      <View
+        style={{
+          paddingHorizontal: spacing.lg,
+          paddingBottom: 36,
+          borderTopWidth: 1,
+          borderTopColor: t.line,
+          paddingTop: spacing.md,
+        }}
+      >
+        {phase === 'listen' ? (
+          <A11yPressable
+            label="Reveal the song"
+            onPress={() => setPhase('revealed')}
+            style={{
+              height: 56,
+              borderRadius: radius.md,
+              borderWidth: 1.5,
+              borderColor: t.ink,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Text style={{ color: t.ink, fontWeight: '800', letterSpacing: 2 }}>
+              SHOW WHAT IT IS
+            </Text>
+          </A11yPressable>
+        ) : (
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            {GRADES.map(({ grade: g, label }) => (
+              <A11yPressable
+                key={g}
+                label={`Grade ${label}, next review ${previews[g].display}`}
+                onPress={() => grade(g)}
+                style={{
+                  flex: 1,
+                  height: 72,
+                  borderRadius: radius.md,
+                  backgroundColor: t.panel,
+                  borderWidth: g === 'good' ? 0 : 1,
+                  borderColor: t.line,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 4,
+                }}
+              >
+                <Text
+                  style={{
+                    color:
+                      g === 'again' ? t.again : g === 'hard' ? t.hard : g === 'good' ? t.good : t.easy,
+                    fontWeight: '800',
+                    fontSize: 12,
+                    letterSpacing: 1.5,
+                  }}
+                >
+                  {label}
+                </Text>
+                <Text style={{ color: t.muted, fontFamily: 'Menlo', fontSize: 12 }}>
+                  {previews[g].display}
+                </Text>
+              </A11yPressable>
+            ))}
+          </View>
+        )}
+      </View>
+    </View>
+  );
+}
+
