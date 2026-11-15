@@ -1,1 +1,11 @@
+node_modules
+.expo/
+dist/
+coverage/
+*.local
 .DS_Store
+.env
+.env.*
+!.env.example
+ios/
+android/

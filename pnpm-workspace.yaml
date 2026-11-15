@@ -1,0 +1,7 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+# esbuild's postinstall is explicitly denied (supply-chain policy); vite/vitest
+# resolve platform binaries without it.
+allowBuilds:
+  esbuild: false

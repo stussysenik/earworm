@@ -1,0 +1,171 @@
+import { describe, expect, it, vi } from 'vitest';
+import { buildAuthorizeUrl } from '../authorize';
+import { exchangeCodeForToken, SpotifyApiError } from '../auth';
+import { computeStaleTrackIds, fetchSavedTracks } from '../library';
+import { fetchProfile } from '../me';
+
+function jsonResponse(status: number, body: unknown, headers: Record<string, string> = {}) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json', ...headers },
+  });
+}
+
+describe('buildAuthorizeUrl', () => {
+  it('emits the exact redirect_uri the Spotify dashboard must register', () => {
+    const url = buildAuthorizeUrl({
+      clientId: 'cid',
+      redirectUri: 'earworm://spotify-auth-callback',
+      scopes: ['user-library-read'],
+      codeChallenge: 'challenge123',
+      state: 'state-abc',
+    });
+    expect(url).toBe(
+      'https://accounts.spotify.com/authorize?client_id=cid&response_type=code&redirect_uri=earworm%3A%2F%2Fspotify-auth-callback&scope=user-library-read&code_challenge_method=S256&code_challenge=challenge123&state=state-abc',
+    );
+  });
+});
+
+describe('exchangeCodeForToken', () => {
+  it('posts form-encoded PKCE grant with no client secret', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(200, {
+        access_token: 'at',
+        refresh_token: 'rt',
+        expires_in: 3600,
+        scope: 'user-library-read',
+      }),
+    ) as unknown as typeof fetch;
+    const token = await exchangeCodeForToken(fetchImpl, {
+      clientId: 'cid',
+      code: 'code123',
+      codeVerifier: 'verifier',
+      redirectUri: 'earworm://spotify-auth-callback',
+    });
+    expect(token.accessToken).toBe('at');
+    const [, init] = (fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
+    const body = String((init as RequestInit).body);
+    expect(body).toContain('grant_type=authorization_code');
+    expect(body).toContain('code_verifier=verifier');
+    expect(body).not.toContain('client_secret');
+  });
+
+  it('throws SpotifyApiError on a non-200 token response', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(400, { error: 'invalid_grant', error_description: 'Expired code' }),
+    ) as unknown as typeof fetch;
+    await expect(
+      exchangeCodeForToken(fetchImpl, {
+        clientId: 'cid',
+        code: 'x',
+        codeVerifier: 'y',
+        redirectUri: 'earworm://spotify-auth-callback',
+      }),
+    ).rejects.toBeInstanceOf(SpotifyApiError);
+  });
+});
+
+describe('fetchSavedTracks', () => {
+  const page = (items: unknown[], next: string | null) =>
+    jsonResponse(200, { items, next });
+  const rawTrack = (id: string, title = `Song ${id}`) => ({
+    added_at: '2026-01-01T00:00:00Z',
+    track: {
+      id,
+      name: title,
+      duration_ms: 180_000,
+      artists: [{ name: 'Artist' }],
+      album: { name: 'Album', images: [{ url: 'https://img/x' }] },
+    },
+  });
+
+  it('paginates until next is null and normalizes tracks', async () => {
+    const secondUrl = 'https://api.spotify.com/v1/me/tracks?offset=50&limit=50';
+    const fetchImpl = vi.fn(async (url: RequestInfo | URL) => {
+      if (String(url).includes('offset=50')) return page([rawTrack('b')], null);
+      return page([rawTrack('a')], secondUrl);
+    }) as unknown as typeof fetch;
+    const tracks = await fetchSavedTracks(fetchImpl, 'at');
+    expect(tracks.map((t) => t.trackId)).toEqual(['a', 'b']);
+    expect(tracks[0].artworkUrl).toBe('https://img/x');
+  });
+
+  it('honors 429 with Retry-After and retries', async () => {
+    let calls = 0;
+    const sleeps: number[] = [];
+    const fetchImpl = vi.fn(async () => {
+      calls += 1;
+      if (calls === 1) {
+        return jsonResponse(429, {}, { 'retry-after': '7' });
+      }
+      return page([rawTrack('x')], null);
+    }) as unknown as typeof fetch;
+    const tracks = await fetchSavedTracks(fetchImpl, 'at', {
+      sleep: async (ms) => {
+        sleeps.push(ms);
+      },
+    });
+    expect(tracks.map((t) => t.trackId)).toEqual(['x']);
+    expect(sleeps).toEqual([7000]);
+    expect(calls).toBe(2);
+  });
+
+  it('gives up on persistent 429 with a typed error', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(429, {}, { 'retry-after': '0' }),
+    ) as unknown as typeof fetch;
+    await expect(
+      fetchSavedTracks(fetchImpl, 'at', { sleep: async () => {} }),
+    ).rejects.toMatchObject({ status: 429 });
+  });
+});
+
+describe('fetchProfile', () => {
+  it('normalizes id and display_name', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(200, { id: 'user-123', display_name: 'Senik' }),
+    ) as unknown as typeof fetch;
+    const profile = await fetchProfile(fetchImpl, 'at');
+    expect(profile).toEqual({ id: 'user-123', displayName: 'Senik' });
+    const [, init] = (fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
+    expect((init as RequestInit).headers).toEqual({ Authorization: 'Bearer at' });
+  });
+
+  it('keeps displayName empty when Spotify omits it', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(200, { id: 'user-123' }),
+    ) as unknown as typeof fetch;
+    const profile = await fetchProfile(fetchImpl, 'at');
+    expect(profile.displayName).toBe('');
+  });
+
+  it('throws SpotifyApiError on a non-200 response', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse(401, {})) as unknown as typeof fetch;
+    await expect(fetchProfile(fetchImpl, 'at')).rejects.toMatchObject({ status: 401 });
+  });
+
+  it('throws SpotifyApiError when id is missing from the payload', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(200, { display_name: 'No Id' }),
+    ) as unknown as typeof fetch;
+    await expect(fetchProfile(fetchImpl, 'at')).rejects.toMatchObject({ status: 502 });
+  });
+});
+
+describe('computeStaleTrackIds', () => {
+  it('marks locally known spotify ids missing from the fetch as stale', () => {
+    expect(computeStaleTrackIds(['a', 'b', 'c'], ['a', 'c'])).toEqual(['b']);
+  });
+
+  it('returns an empty list when everything still exists', () => {
+    expect(computeStaleTrackIds(['a', 'b'], ['a', 'b', 'c'])).toEqual([]);
+  });
+
+  it('marks the entire known set stale when the fetch is empty', () => {
+    expect(computeStaleTrackIds(['a', 'b'], [])).toEqual(['a', 'b']);
+  });
+
+  it('ignores fetched ids it does not know (first-sync safety)', () => {
+    expect(computeStaleTrackIds([], ['x', 'y'])).toEqual([]);
+  });
+});

@@ -1,0 +1,109 @@
+import { SpotifyApiError, type FetchImpl } from './auth';
+
+export interface SavedTrack {
+  trackId: string;
+  title: string;
+  artist: string;
+  album: string;
+  artworkUrl: string | null;
+  durationMs: number;
+  addedAt: string;
+}
+
+export interface FetchSavedTracksOptions {
+  /** Injectable for tests — production uses the default timer. */
+  sleep?: (ms: number) => Promise<void>;
+}
+
+interface RawPaging {
+  items: unknown[];
+  next: string | null;
+}
+
+const MAX_429_RETRIES = 3;
+
+const defaultSleep = (ms: number) =>
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
+
+// One sync walks every saved track at 50/page (~25 calls for 1,200 tracks),
+// so 429s are expected, not exceptional — Retry-After wins when present,
+// otherwise exponential backoff. Never poll, never prefetch.
+export async function fetchSavedTracks(
+  fetchImpl: FetchImpl,
+  accessToken: string,
+  opts: FetchSavedTracksOptions = {},
+): Promise<SavedTrack[]> {
+  const sleep = opts.sleep ?? defaultSleep;
+  const out: SavedTrack[] = [];
+  let url: string | null = 'https://api.spotify.com/v1/me/tracks?limit=50';
+
+  while (url) {
+    const page = await fetchJsonWith429Backoff(fetchImpl, url, accessToken, sleep);
+    for (const item of page.items) {
+      const track = normalizeSavedTrack(item);
+      if (track) out.push(track);
+    }
+    url = page.next;
+  }
+  return out;
+}
+
+// Sync re-fetches every saved track, so a locally known spotify id missing
+// from the fetched set has left the library. Callers pass ONLY spotify-sourced
+// ids — demo rows are exempt by construction. Stale rows are marked, never deleted.
+export function computeStaleTrackIds(
+  knownSpotifyIds: readonly string[],
+  fetchedIds: readonly string[],
+): string[] {
+  const fetched = new Set(fetchedIds);
+  return knownSpotifyIds.filter((id) => !fetched.has(id));
+}
+
+async function fetchJsonWith429Backoff(
+  fetchImpl: FetchImpl,
+  url: string,
+  accessToken: string,
+  sleep: (ms: number) => Promise<void>,
+): Promise<RawPaging> {
+  for (let attempt = 0; attempt <= MAX_429_RETRIES; attempt += 1) {
+    const res = await fetchImpl(url, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    if (res.status === 429 && attempt < MAX_429_RETRIES) {
+      const header = res.headers.get('retry-after');
+      const seconds = header ? Number(header) : 2 ** attempt;
+      const delay = Number.isFinite(seconds) ? seconds * 1000 : 1000;
+      await sleep(Math.min(delay, 10_000));
+      continue;
+    }
+    if (!res.ok) {
+      throw new SpotifyApiError(`GET ${url} → ${res.status}`, res.status);
+    }
+    return (await res.json()) as RawPaging;
+  }
+  throw new SpotifyApiError(`GET ${url} → 429 after ${MAX_429_RETRIES} retries`, 429);
+}
+
+function normalizeSavedTrack(item: unknown): SavedTrack | null {
+  const wrapped = item as { added_at?: unknown; track?: Record<string, unknown> } | null;
+  const track = wrapped?.track;
+  if (!track || typeof track.id !== 'string') return null;
+  const artists = Array.isArray(track.artists) ? track.artists : [];
+  const artistNames = artists
+    .map((a) => (a as { name?: unknown }).name)
+    .filter((n): n is string => typeof n === 'string');
+  const album = (track.album ?? {}) as { name?: unknown; images?: Array<{ url?: unknown }> };
+  const images = Array.isArray(album.images) ? album.images : [];
+  const artwork = images.find((img) => typeof img.url === 'string');
+  return {
+    trackId: track.id,
+    title: typeof track.name === 'string' ? track.name : 'Unknown title',
+    artist: artistNames.join(', ') || 'Unknown artist',
+    album: typeof album.name === 'string' ? album.name : '',
+    artworkUrl: typeof artwork?.url === 'string' ? artwork.url : null,
+    durationMs: Number(track.duration_ms ?? 0) || 0,
+    addedAt: typeof wrapped?.added_at === 'string' ? wrapped.added_at : '',
+  };
+}
