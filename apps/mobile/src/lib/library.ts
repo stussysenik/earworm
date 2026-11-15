@@ -20,7 +20,6 @@ export interface ArtistSummary {
   name: string;
   total: number;
   newest: string;
-  artworkUrl: string | null;
 }
 
 export interface AlbumSummary {
@@ -108,14 +107,6 @@ export function getTrack(trackId: string): LibraryTrack | null {
   return row ? toTrack(row) : null;
 }
 
-// Cover from the artist's most recent save, so the tile matches what they
-// listened to last — not whatever max() happened to pick.
-const newestArtwork = sql<string | null>`(
-  SELECT t2.artwork_url FROM tracks t2
-  WHERE t2.artist = ${tracks.artist}
-  ORDER BY t2.added_at DESC LIMIT 1
-)`;
-
 export function listArtists(search = ''): ArtistSummary[] {
   const term = search.trim();
   return library()
@@ -123,7 +114,6 @@ export function listArtists(search = ''): ArtistSummary[] {
       name: tracks.artist,
       total: sql<number>`count(*)`,
       newest: sql<string>`max(${tracks.addedAt})`,
-      artworkUrl: newestArtwork,
     })
     .from(tracks)
     .where(term ? like(tracks.artist, `%${term}%`) : undefined)

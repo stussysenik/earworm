@@ -232,12 +232,10 @@ export default function ReviewScreen() {
             setPreviewUrl(null);
             setAudio((prev) =>
               prev
-                ? { ...prev, youtubeId: null, previewUrl: null, source: 'demo', flagged: true }
+                ? { ...prev, previewUrl: null, source: 'demo', flagged: true }
                 : {
-                    youtubeId: null,
                     previewUrl: null,
                     previewDurationSec: 0,
-                    confidence: 0,
                     flagged: true,
                     source: 'demo',
                   },

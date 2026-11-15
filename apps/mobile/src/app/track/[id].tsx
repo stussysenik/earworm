@@ -6,17 +6,11 @@ import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { spacing, radius, target } from '@earworm/ui';
 import { A11yPressable } from '@/components/A11yPressable';
 import { TrackArtwork } from '@/components/TrackArtwork';
-import { YouTubePlayer } from '@/components/YouTubePlayer';
 import { getTrack, nextReviewFor, type LibraryTrack } from '@/lib/library';
 import { formatDate, formatDuration } from '@/lib/format';
 import { getDemoAudioUri } from '@/lib/demoAudio';
-import {
-  PREVIEW_SECONDS,
-  parseYouTubeInput,
-  resolveAudio,
-  resolveYouTubeId,
-} from '@/lib/audio';
-import { setAudioMatch } from '@/lib/db';
+import { PREVIEW_SECONDS, parseYouTubeInput, resolveAudio } from '@/lib/audio';
+import { getAudioMatch, setAudioMatch } from '@/lib/db';
 import { useTokens } from '@/theme';
 
 const LENGTHS = [10, 15, 20, 30];
@@ -32,10 +26,7 @@ export default function TrackScreen() {
   const [playing, setPlaying] = useState(false);
   const [startSec, setStartSec] = useState(0);
   const [lengthSec, setLengthSec] = useState(15);
-  const [videoId, setVideoId] = useState<string | null>(null);
-  const [watch, setWatch] = useState(false);
-  const [videoBusy, setVideoBusy] = useState(false);
-  const [videoError, setVideoError] = useState<number | null>(null);
+  const [videoId, setVideoId] = useState<string | null>(null); // pinned link, else search
   const [link, setLink] = useState('');
   const [linkError, setLinkError] = useState<string | null>(null);
 
@@ -63,15 +54,14 @@ export default function TrackScreen() {
     setDemoUri(null);
     setSource('demo');
     setVideoId(null);
-    setWatch(false);
     setStartSec(0);
     let cancelled = false;
     resolveAudio(track.trackId, track.title, track.artist, track.durationMs).then((resolved) => {
       if (cancelled) return;
       setSource(resolved.source);
       setPreviewUrl(resolved.previewUrl);
-      setVideoId(resolved.youtubeId);
     });
+    setVideoId(getAudioMatch(track.trackId)?.youtube_id ?? null);
     getDemoAudioUri(track.trackId).then((next) => {
       if (!cancelled) setDemoUri(next);
     });
@@ -130,17 +120,15 @@ export default function TrackScreen() {
     setLengthSec(LENGTHS[(index + 1) % LENGTHS.length]);
   };
 
-  const openVideo = async () => {
-    if (videoId) {
-      setWatch(true);
-      return;
-    }
+  // YouTube refuses embedded playback for this client class (error 152-4),
+  // so the video opens the app, not an iframe. A pinned link wins; otherwise
+  // YouTube search for the exact track.
+  const openVideo = () => {
     if (!track) return;
-    setVideoBusy(true);
-    const match = await resolveYouTubeId(track.trackId, track.title, track.artist, track.durationMs);
-    setVideoBusy(false);
-    setVideoId(match.youtubeId);
-    if (match.youtubeId) setWatch(true);
+    const url = videoId
+      ? `https://www.youtube.com/watch?v=${videoId}`
+      : `https://www.youtube.com/results?search_query=${encodeURIComponent(`${track.artist} ${track.title}`)}`;
+    void Linking.openURL(url);
   };
 
   const saveLink = () => {
@@ -152,8 +140,6 @@ export default function TrackScreen() {
     }
     setAudioMatch(track.trackId, parsed, 1, 'manual');
     setVideoId(parsed);
-    setVideoError(null);
-    setWatch(true);
     setLink('');
     setLinkError(null);
   };
@@ -328,8 +314,8 @@ export default function TrackScreen() {
 
         <View style={{ marginTop: spacing.lg }}>
           <A11yPressable
-            label={watch ? 'Hide the video' : 'Watch the video for this track'}
-            onPress={() => (watch ? setWatch(false) : void openVideo())}
+            label={videoId ? 'Open the pinned video for this track' : 'Search this track on YouTube'}
+            onPress={openVideo}
             style={{
               height: 44,
               borderRadius: radius.md,
@@ -340,47 +326,12 @@ export default function TrackScreen() {
             }}
           >
             <Text style={{ color: t.muted, fontSize: 11, fontWeight: '700', letterSpacing: 1.2 }}>
-              {videoBusy ? 'FINDING THE VIDEO…' : watch ? 'HIDE VIDEO' : 'WATCH VIDEO'}
+              {videoId ? 'OPEN PINNED VIDEO →' : 'SEARCH ON YOUTUBE →'}
             </Text>
           </A11yPressable>
-
-          {watch && videoId ? (
-            <View
-              style={{
-                marginTop: spacing.sm,
-                borderRadius: radius.md,
-                overflow: 'hidden',
-                borderWidth: 1,
-                borderColor: t.line,
-              }}
-            >
-              <YouTubePlayer
-                videoId={videoId}
-                onStatus={(next) => {
-                  if (next.error) setVideoError(next.error);
-                  if (!next.error && next.ready) setVideoError(null);
-                }}
-                style={{ width: '100%', height: 210, backgroundColor: '#000' }}
-              />
-              {videoError ? (
-                <Text style={{ color: t.again, fontSize: 11, padding: spacing.sm }}>
-                  YouTube refused this embed (code {videoError}). Paste another link below.
-                </Text>
-              ) : null}
-            </View>
-          ) : null}
-
-          {videoId && !watch ? (
-            <A11yPressable
-              label="Open this track on YouTube"
-              onPress={() => Linking.openURL(`https://www.youtube.com/watch?v=${videoId}`)}
-              style={{ marginTop: spacing.sm, height: 40, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Text style={{ color: t.accent, fontWeight: '700', fontSize: 12, letterSpacing: 1 }}>
-                OPEN ON YOUTUBE →
-              </Text>
-            </A11yPressable>
-          ) : null}
+          <Text style={{ color: t.faint, fontSize: 11, marginTop: 6 }}>
+            YouTube embeds are refused inside apps since late 2026 (error 152-4). The app hands the song to YouTube instead — audio plays in-app from the Deezer preview.
+          </Text>
         </View>
 
         <View style={{ marginTop: spacing.lg }}>
@@ -437,7 +388,7 @@ export default function TrackScreen() {
             </A11yPressable>
           </View>
           <Text style={{ color: linkError ? t.again : t.faint, fontSize: 11, marginTop: 6 }}>
-            {linkError ?? 'It fixes the video, not the preview — the preview comes from Deezer.'}
+            {linkError ?? 'The pinned link is what OPEN PINNED VIDEO opens. The preview still comes from Deezer.'}
           </Text>
         </View>
 

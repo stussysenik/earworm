@@ -251,7 +251,7 @@ function ArtistRow({ item }: { item: ArtistSummary }) {
         borderBottomColor: t.line,
       }}
     >
-      <TrackArtwork title={item.name} artworkUrl={item.artworkUrl} size={44} />
+      <TrackArtwork title={item.name} artworkUrl={null} size={44} />
       <View style={{ flex: 1 }}>
         <Text numberOfLines={1} style={{ color: t.ink, fontWeight: '700', fontSize: 15 }}>
           {item.name}

@@ -208,3 +208,21 @@ Append-only. A changed mind is a new entry marking the old one superseded.
   play, `useAudioPlayer` recreates the player; `started.current` used to carry
   over, so the arriving source would never start. Both screens now rebind the
   ref on player identity.
+
+## 2026-11-16 — YouTube embed is gone (152-4), artists no longer repeat covers
+
+- **Error 152-4 is a global late-2026 refusal of embedded playback for
+  third-party WebView clients, not our bug and not the video's.** Even with
+  `baseUrl` and `origin` set to `youtube.com`, the embed reports "This video is
+  unavailable. Error code: 152 - 4"; Flutter/React Native trackers
+  (youtube_player_iframe #1084/#1087) report the identical block; the YouTube
+  docs gate embeds behind API-client identification we cannot satisfy from a
+  native app.
+- **The video now opens YouTube** (deep link; pinned paste-link wins, otherwise
+  `results?search_query=artist title`), which is the remedy the error itself
+  prescribes. The embeddable/duration-matched Data API search (100 quota per
+  lookup) is deleted; audio comes from Deezer previews as before.
+- **Artist tiles no longer show album covers.** A feature is one artist string
+  per grouping, so the same newest album cover sat on two artist rows —
+  the repeat the owner saw. Tiles now use the deterministic initials mark, and
+  the 2028-row correlated artwork subquery is deleted with it.
