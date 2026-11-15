@@ -10,9 +10,11 @@ module.exports = function withAutomaticSigning(config) {
 
     for (const key of Object.keys(section)) {
       const settings = section[key] && section[key].buildSettings;
-      const bundleId = settings && settings.PRODUCT_BUNDLE_IDENTIFIER;
-      // App + extension targets only; leaves Pods and frameworks untouched.
-      if (typeof bundleId !== 'string' || !appId) continue;
+      const raw = settings && settings.PRODUCT_BUNDLE_IDENTIFIER;
+      // xcode hands back the quoted literal (`"app.earworm.mobile"`), so the
+      // compare must strip quotes or it silently matches nothing.
+      const bundleId = typeof raw === 'string' ? raw.replace(/^"|"$/g, '') : null;
+      if (!bundleId || !appId) continue;
       if (bundleId !== appId && !bundleId.startsWith(`${appId}.`)) continue;
       settings.CODE_SIGN_STYLE = 'Automatic';
     }

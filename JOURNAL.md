@@ -135,3 +135,21 @@ Append-only. A changed mind is a new entry marking the old one superseded.
 - The phone enumerated on the Studio Display's rear USB-C ports, so the previous
   entry's "not the Studio Display" hint was wrong; only a charge-only dock port
   fails. G1 text corrected in place, since it is a view of the procedure.
+
+## 2026-11-15 — Black screen: three root fixes, one owner step
+
+- **No script URL.** RN 0.88's `RCTBundleURLProvider.guessPackagerHost` does a
+  synchronous `/status` probe of the host in `ip.txt`; unreachable means a nil
+  URL, a black window and `unsanitizedScriptURLString = (null)`. Fixes: the
+  app now declares `NSLocalNetworkUsageDescription` (without it iOS cannot even
+  show the Local Network prompt), and the phone must sit on the Mac's LAN —
+  `ip.txt` is written at build time, so a network change silently invalidates it.
+- **Black launch screen.** `expo-splash-screen` was a dependency with no config,
+  so prebuild shipped a storyboard referencing a missing image. Added the plugin
+  with `splash-icon.png` on `#F8F4EA` / `#1B1916` (the palettes' `bg`).
+- **Signing plugin was a no-op.** `xcode`'s parser returns
+  `PRODUCT_BUNDLE_IDENTIFIER` **with quotes**, so the bundle-id compare never
+  matched and `CODE_SIGN_STYLE` was never written. Strip quotes before
+  comparing; verified 2 occurrences in the regenerated project.
+- Remaining blocker is owner-side: the phone is not on the home LAN (it does not
+  advertise `_companion-link._tcp`), so the app cannot reach Metro at all.

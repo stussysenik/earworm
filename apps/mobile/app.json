@@ -11,7 +11,10 @@
       "icon": "./assets/expo.icon",
       "bundleIdentifier": "app.earworm.mobile",
       "buildNumber": "1",
-      "appleTeamId": "95MF6RX2GK"
+      "appleTeamId": "95MF6RX2GK",
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "earworm connects to the Metro dev server over the local network while developing."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -30,7 +33,20 @@
     "plugins": [
       "expo-router",
       "expo-audio",
-      "./plugins/withAutomaticSigning"
+      "./plugins/withAutomaticSigning",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#F8F4EA",
+          "dark": {
+            "image": "./assets/images/splash-icon.png",
+            "backgroundColor": "#1B1916"
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
