@@ -153,3 +153,23 @@ Append-only. A changed mind is a new entry marking the old one superseded.
   comparing; verified 2 occurrences in the regenerated project.
 - Remaining blocker is owner-side: the phone is not on the home LAN (it does not
   advertise `_companion-link._tcp`), so the app cannot reach Metro at all.
+
+## 2026-11-15 — Library browsing: 2,070 real saves, Drizzle on top
+
+- **The data was already there.** The Spotify sync had imported 2,070 tracks;
+  nothing in the app could reach them. Verified on device:
+  `[earworm] library newest: ["deaf note (with Playboi Carti) — Ken Carson,
+  Playboi Carti — 2026-11-10T19:59:38Z", …]`.
+- **Drizzle is the query layer, not the schema owner.** `lib/schema.ts` mirrors
+  the DDL in `lib/db.ts`; db.ts stays authoritative for creation and migration,
+  so adopting the ORM cannot drop the synced library and needs no migration
+  step. Reads are sync (`.all()` / `.get()`) because expo-sqlite is.
+- **Surfaces.** `/library` — newest first, search across title/artist/album,
+  added date and length on every row. `/track/[id]` — added date, next review
+  from FSRS, inline YouTube audio, and a manual link fix.
+- **Audio works without the key.** Auto-match needs
+  `EXPO_PUBLIC_YOUTUBE_API_KEY`, which is unset, so it falls back to a generated
+  tone; pasting a YouTube link on the track screen stores a `manual` row in
+  `audio_matches` and plays it immediately. The key only buys automatic matching.
+- **Auth logs kept on purpose** (`[earworm] auth:` / `[earworm] sync:`) until a
+  login is watched end to end; they were the only signal for the spinner hang.

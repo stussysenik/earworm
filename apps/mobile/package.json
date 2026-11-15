@@ -8,6 +8,7 @@
     "@earworm/ui": "workspace:*",
     "@expo/ui": "~58.0.28",
     "@expo/vector-icons": "^15.1.1",
+    "drizzle-orm": "^0.45.4",
     "expo": "~58.0.25",
     "expo-audio": "~58.0.12",
     "expo-auth-session": "~58.0.18",

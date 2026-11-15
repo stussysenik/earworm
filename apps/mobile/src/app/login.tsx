@@ -32,16 +32,30 @@ export default function LoginScreen() {
     const code = response.params.code;
     if (!code) return;
     setBusy(true);
+    console.log('[earworm] auth: code received, exchanging');
     exchangeCodeForToken(fetch, {
       clientId: CLIENT_ID,
       code,
       codeVerifier: request.codeVerifier,
       redirectUri: REDIRECT_URI,
     })
-      .then(saveTokens)
-      .then(() => syncLibrary(CLIENT_ID))
-      .then(() => router.replace('/'))
+      .then((token) => {
+        console.log('[earworm] auth: token ok scope=', token.scope);
+        return saveTokens(token);
+      })
+      .then(() => {
+        console.log('[earworm] auth: tokens saved, syncing library');
+        return syncLibrary(CLIENT_ID);
+      })
+      .then((result) => {
+        console.log('[earworm] auth: sync ok imported=', result.imported, 'stale=', result.stale);
+        router.replace('/');
+      })
       .catch((cause: unknown) => {
+        console.log(
+          '[earworm] auth: FAILED',
+          cause instanceof Error ? `${cause.name}: ${cause.message}` : String(cause),
+        );
         if (cause instanceof AccountMismatchError) {
           Alert.alert(
             'Different Spotify account',

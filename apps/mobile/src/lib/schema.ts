@@ -1,0 +1,33 @@
+import { integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+
+// Typed mirror of the DDL in lib/db.ts. That file stays authoritative for
+// creating and migrating the schema — Drizzle is the query layer over the same
+// file, so adding it cannot drop the synced library.
+export const tracks = sqliteTable('tracks', {
+  trackId: text('track_id').primaryKey(),
+  title: text('title').notNull(),
+  artist: text('artist').notNull(),
+  album: text('album').notNull().default(''),
+  artworkUrl: text('artwork_url'),
+  durationMs: integer('duration_ms').notNull().default(0),
+  addedAt: text('added_at').notNull().default(''),
+  source: text('source').notNull().default('spotify'),
+  fetchedAt: text('fetched_at'),
+  unavailableAt: text('unavailable_at'),
+});
+
+export const fsrsCards = sqliteTable('fsrs_cards', {
+  trackId: text('track_id').notNull(),
+  segmentIndex: integer('segment_index').notNull().default(0),
+  due: text('due').notNull(),
+  payload: text('payload').notNull(),
+});
+
+export const audioMatches = sqliteTable('audio_matches', {
+  trackId: text('track_id').primaryKey(),
+  youtubeId: text('youtube_id').notNull(),
+  confidence: real('confidence').notNull().default(0.8),
+  flagged: integer('flagged').notNull().default(0),
+  resolvedAt: integer('resolved_at').notNull(),
+  source: text('source').notNull().default('auto'),
+});

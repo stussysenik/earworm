@@ -141,6 +141,12 @@ Settings → General → VPN & Device Management, or the icon opens to
 
 ## G7 — The device can reach Metro
 
+**Rule: the phone must be on the same Wi-Fi network as the Mac.** A Debug build
+carries no JS — it downloads it from Metro at the Mac's LAN address. A phone on
+cellular, a guest network, another VLAN, or behind a VPN exit cannot load the
+app, and nothing in Xcode, signing or reinstalling changes that; only the route
+does.
+
 **Requirement:** the Debug app loads JS from the dev server at the Mac's LAN
 address. `ip.txt` inside the built bundle records that address.
 

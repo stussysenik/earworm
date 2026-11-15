@@ -100,6 +100,7 @@ export async function syncLibrary(
   const accessToken = await getValidAccessToken(clientId);
   if (!accessToken) throw new Error('Not connected');
   const profile = await fetchProfile(fetch, accessToken);
+  console.log('[earworm] sync: profile', profile.id, profile.displayName);
   const storedUserId = getSetting('spotifyUserId');
   if (storedUserId && storedUserId !== profile.id && !opts.allowAccountSwitch) {
     throw new AccountMismatchError(storedUserId, profile.id, profile.displayName);
@@ -113,6 +114,7 @@ export async function syncLibrary(
     setSetting('spotifyDisplayName', profile.displayName);
   }
   const tracks = await fetchSavedTracks(fetch, accessToken);
+  console.log('[earworm] sync: tracks fetched', tracks.length);
   const imported = upsertTracks(tracks, 'spotify');
   const fetchedIds = tracks.map((track) => track.trackId);
   const stale = markSpotifyTracksUnavailable(

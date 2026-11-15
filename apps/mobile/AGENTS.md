@@ -25,6 +25,12 @@ Run lint and typecheck before declaring any task done.
 
 ## Physical device builds
 
+**The phone must be on the same Wi-Fi as the Mac.** A Debug build carries no JS
+— it downloads it from Metro at the Mac's LAN address recorded in `ip.txt` when
+the app was built. Cellular, a guest network, another VLAN or a VPN exit all
+produce a black screen with `No script URL provided`; the fix is the route (or a
+rebuild after a network change), never signing or reinstalling.
+
 If `npx expo run:ios --device` reports no matching destination, check for an
 active VPN before touching Xcode or signing. Full triage ladder, signing facts
 and the free-team limits: `docs/ios-device-build.md`.

@@ -67,6 +67,18 @@ export default function DeckScreen() {
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
           <A11yPressable
+            label="Open library"
+            onPress={() => router.push('/library')}
+            style={{
+              height: target,
+              width: target,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Ionicons name="albums-outline" size={24} color={t.muted} />
+          </A11yPressable>
+          <A11yPressable
             label={`Streak stamp: ${streak} days. Open the stamp card.`}
             onPress={() => router.push('/streak')}
             style={{

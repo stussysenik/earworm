@@ -44,3 +44,21 @@ export async function resolveYouTubeId(
     return { youtubeId: null, confidence: 0, flagged: false, source: 'demo' };
   }
 }
+
+// Accepts a pasted URL (watch, youtu.be, embed, shorts) or a bare video id, so a
+// manual fix never depends on the API key or on auto-match getting it right.
+export function parseYouTubeInput(value: string): string | null {
+  const text = value.trim();
+  if (/^[A-Za-z0-9_-]{11}$/.test(text)) return text;
+  const patterns = [
+    /[?&]v=([A-Za-z0-9_-]{11})/,
+    /youtu\.be\/([A-Za-z0-9_-]{11})/,
+    /\/embed\/([A-Za-z0-9_-]{11})/,
+    /\/shorts\/([A-Za-z0-9_-]{11})/,
+  ];
+  for (const pattern of patterns) {
+    const match = text.match(pattern);
+    if (match) return match[1];
+  }
+  return null;
+}
