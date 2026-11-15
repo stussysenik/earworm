@@ -59,6 +59,21 @@ CREATE TABLE IF NOT EXISTS previews (
   provider TEXT NOT NULL DEFAULT 'deezer',
   resolved_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS enrichment (
+  track_id TEXT PRIMARY KEY,
+  lyrics_plain TEXT,
+  lyrics_synced TEXT,
+  lyrics_source TEXT,
+  instrumental INTEGER NOT NULL DEFAULT 0,
+  genius_id INTEGER,
+  genius_image TEXT,
+  release_date TEXT,
+  writers TEXT,
+  producers TEXT,
+  description TEXT,
+  lyrics_at INTEGER,
+  genius_at INTEGER
+);
 `;
 
 // Installs before the provenance columns have empty source/unavailable_at;
@@ -77,6 +92,18 @@ function migrate(database: SQLiteDatabase): void {
   }
   if (!trackCols.has('unavailable_at')) {
     database.execSync('ALTER TABLE tracks ADD COLUMN unavailable_at TEXT');
+  }
+  const enrCols = new Set(
+    database.getAllSync<{ name: string }>('PRAGMA table_info(enrichment)').map((c) => c.name),
+  );
+  if (!enrCols.has('lyrics_at')) {
+    database.execSync('ALTER TABLE enrichment ADD COLUMN lyrics_at INTEGER');
+  }
+  if (!enrCols.has('genius_at')) {
+    database.execSync('ALTER TABLE enrichment ADD COLUMN genius_at INTEGER');
+  }
+  if (enrCols.has('fetched_at')) {
+    database.execSync('UPDATE enrichment SET lyrics_at = fetched_at, genius_at = fetched_at');
   }
   const amCols = new Set(
     database.getAllSync<{ name: string }>('PRAGMA table_info(audio_matches)').map((c) => c.name),
@@ -117,6 +144,7 @@ export interface DueRow {
   artist: string;
   artwork_url: string | null;
   duration_ms: number;
+  album: string;
   segment_index: number;
   due: string;
   payload: string;
@@ -322,7 +350,7 @@ export function getDueCards(
   limit: number,
 ): DueRow[] {
   return db().getAllSync<DueRow>(
-    `SELECT c.track_id, t.title, t.artist, t.artwork_url, t.duration_ms,
+    `SELECT c.track_id, t.title, t.artist, t.artwork_url, t.duration_ms, t.album,
             c.segment_index, c.due, c.payload
        FROM fsrs_cards c
        JOIN tracks t ON t.track_id = c.track_id
@@ -433,6 +461,94 @@ export function setPreview(
     `INSERT OR REPLACE INTO previews (track_id, preview_url, duration_s, provider, resolved_at)
      VALUES (?, ?, ?, ?, ?)`,
     [trackId, previewUrl, Math.max(0, Math.floor(durationSec)), provider, Date.now()],
+  );
+}
+
+export interface EnrichmentRow {
+  track_id: string;
+  lyrics_plain: string | null;
+  lyrics_synced: string | null;
+  lyrics_source: string | null;
+  instrumental: number;
+  genius_id: number | null;
+  genius_image: string | null;
+  release_date: string | null;
+  writers: string | null;
+  producers: string | null;
+  description: string | null;
+  lyrics_at: number | null;
+  genius_at: number | null;
+}
+
+export function getEnrichment(trackId: string): EnrichmentRow | null {
+  return (
+    db().getFirstSync<EnrichmentRow>('SELECT * FROM enrichment WHERE track_id = ?', [trackId]) ?? null
+  );
+}
+
+// Two writers, two column sets — lyrics and Genius facts are fetched lazily and
+// on different schedules, so neither may clobber the other's data.
+export function setLyrics(
+  trackId: string,
+  plain: string | null,
+  synced: string | null,
+  source: string,
+  instrumental: boolean,
+): void {
+  db().runSync(
+    `INSERT INTO enrichment (track_id, lyrics_plain, lyrics_synced, lyrics_source, instrumental, lyrics_at)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(track_id) DO UPDATE SET
+       lyrics_plain = excluded.lyrics_plain,
+       lyrics_synced = excluded.lyrics_synced,
+       lyrics_source = excluded.lyrics_source,
+       instrumental = excluded.instrumental,
+       lyrics_at = excluded.lyrics_at`,
+    [trackId, plain, synced, source, instrumental ? 1 : 0, Date.now()],
+  );
+}
+
+export function setGenius(
+  trackId: string,
+  fields: {
+    geniusId: number;
+    geniusImage: string | null;
+    releaseDate: string | null;
+    writers: string | null;
+    producers: string | null;
+    description: string | null;
+  },
+): void {
+  db().runSync(
+    `INSERT INTO enrichment (track_id, genius_id, genius_image, release_date, writers, producers, description, genius_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(track_id) DO UPDATE SET
+       genius_id = excluded.genius_id,
+       genius_image = excluded.genius_image,
+       release_date = excluded.release_date,
+       writers = excluded.writers,
+       producers = excluded.producers,
+       description = excluded.description,
+       genius_at = excluded.genius_at`,
+    [
+      trackId,
+      fields.geniusId,
+      fields.geniusImage,
+      fields.releaseDate,
+      fields.writers,
+      fields.producers,
+      fields.description,
+      Date.now(),
+    ],
+  );
+}
+
+export function setEnrichmentMiss(trackId: string, which: 'lyrics' | 'genius'): void {
+  const col = which === 'lyrics' ? 'lyrics_at' : 'genius_at';
+  db().runSync(
+    `INSERT INTO enrichment (track_id, ${col}) VALUES (?, ?)
+     ON CONFLICT(track_id) DO UPDATE SET ${col} = excluded.${col}`,
+    [trackId, Date.now()],
   );
 }
 

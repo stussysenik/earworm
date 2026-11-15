@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { FlatList, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -33,6 +33,7 @@ export default function LibraryScreen() {
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<LibrarySort>('newest');
   const [songs, setSongs] = useState<LibraryTrack[]>([]);
+  const songsRef = useRef<FlatList<LibraryTrack>>(null);
   const [artists, setArtists] = useState<ArtistSummary[]>([]);
   const [albums, setAlbums] = useState<AlbumSummary[]>([]);
 
@@ -43,6 +44,19 @@ export default function LibraryScreen() {
       setAlbums(listAlbums(search));
     }, [search, sort]),
   );
+
+  // A–Z index for the songs list — only in title order, where jumping has a
+  // stable meaning. Letters present in the list become tap targets.
+  const letterStarts = useMemo(() => {
+    if (sort !== 'title') return new Map<string, number>();
+    const map = new Map<string, number>();
+    songs.forEach((item, index) => {
+      const raw = (item.title.trim()[0] ?? '#').toUpperCase();
+      const letter = raw >= 'A' && raw <= 'Z' ? raw : '#';
+      if (!map.has(letter)) map.set(letter, index);
+    });
+    return map;
+  }, [songs, sort]);
 
   const cell = Math.floor((width - spacing.lg * 2 - spacing.md) / 2);
   const active = TABS.find((entry) => entry.id === tab)!;
@@ -184,8 +198,13 @@ export default function LibraryScreen() {
 
       {tab === 'songs' ? (
         <FlatList
+          ref={songsRef}
           data={songs}
           keyExtractor={(item) => item.trackId}
+          getItemLayout={(_, index) => ({ length: 60, offset: 60 * index, index })}
+          onScrollToIndexFailed={({ index }) => {
+            songsRef.current?.scrollToOffset({ offset: 60 * index, animated: true });
+          }}
           contentContainerStyle={{
             paddingHorizontal: spacing.lg,
             paddingBottom: spacing.xxl,
@@ -196,6 +215,47 @@ export default function LibraryScreen() {
           ListEmptyComponent={<Empty search={search} />}
           renderItem={({ item }) => <TrackRow item={item} />}
         />
+      ) : null}
+
+      {tab === 'songs' && sort === 'title' && letterStarts.size > 0 ? (
+        <View
+          accessibilityLabel="Jump to letter"
+          style={{
+            position: 'absolute',
+            right: 2,
+            top: 0,
+            bottom: 0,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+          pointerEvents="box-none"
+        >
+          {['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((letter) => {
+            const index = letterStarts.get(letter);
+            const present = index !== undefined;
+            return (
+              <A11yPressable
+                key={letter}
+                label={present ? `Jump to ${letter}` : `${letter} — no titles start with ${letter}`}
+                disabled={!present}
+                hitSlop={{ top: 2, bottom: 2, left: 6, right: 6 }}
+                onPress={() => present && songsRef.current?.scrollToIndex({ index, animated: true })}
+                style={{ height: 18, justifyContent: 'center', alignItems: 'center' }}
+              >
+                <Text
+                  style={{
+                    color: present ? t.accent : t.line,
+                    fontSize: 10,
+                    fontWeight: '800',
+                    fontFamily: 'Menlo',
+                  }}
+                >
+                  {letter}
+                </Text>
+              </A11yPressable>
+            );
+          })}
+        </View>
       ) : null}
 
       {tab === 'artists' ? (

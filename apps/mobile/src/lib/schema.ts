@@ -31,6 +31,22 @@ export const previews = sqliteTable('previews', {
   resolvedAt: integer('resolved_at').notNull(),
 });
 
+export const enrichment = sqliteTable('enrichment', {
+  trackId: text('track_id').primaryKey(),
+  lyricsPlain: text('lyrics_plain'),
+  lyricsSynced: text('lyrics_synced'),
+  lyricsSource: text('lyrics_source'),
+  instrumental: integer('instrumental').notNull().default(0),
+  geniusId: integer('genius_id'),
+  geniusImage: text('genius_image'),
+  releaseDate: text('release_date'),
+  writers: text('writers'),
+  producers: text('producers'),
+  description: text('description'),
+  lyricsAt: integer('lyrics_at'),
+  geniusAt: integer('genius_at'),
+});
+
 export const audioMatches = sqliteTable('audio_matches', {
   trackId: text('track_id').primaryKey(),
   youtubeId: text('youtube_id').notNull(),

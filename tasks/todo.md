@@ -45,6 +45,10 @@ back on the Mac's Wi-Fi — it is currently `unavailable`.
   refusal); video deep-links to YouTube app; embeddable Data API search deleted
 - 2026-11-16 artists tab: cover tiles repeated (shared album across feature
   artist rows); now deterministic initials; correlated artwork subquery deleted
+- 2026-11-16 lyrics mode (track + reveal) and Genius credits, LRCLIB backend,
+      `enrichment` cache table — shipped, unseen on screen (phone offline)
+- 2026-11-16 A–Z jump rail on songs tab (title sort, COLLATE NOCASE)
+- 2026-11-16 reveal shows the real album cover + album name + SHOW LYRICS
 - 2026-11-16 reveal screen, order control, decks not started — see slices above
 
 ## Explicitly out

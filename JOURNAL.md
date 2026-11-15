@@ -226,3 +226,30 @@ Append-only. A changed mind is a new entry marking the old one superseded.
   per grouping, so the same newest album cover sat on two artist rows —
   the repeat the owner saw. Tiles now use the deterministic initials mark, and
   the 2028-row correlated artwork subquery is deleted with it.
+
+## 2026-11-16 — Lyrics, credits, fast jump, reveal with cover
+
+- **LRCLIB is the lyrics source** (free, keyless, CORS-open). `/api/get` with a
+  duration window first, `/api/search` fallback. Genius is identity-quality
+  metadata (release date, writers, producers, description) but has no lyrics
+  endpoint — the two split duties. Musixmatch rejected for the 30%-free tier.
+- **Both cached forever in a new `enrichment` table** keyed by track_id.
+  A miss writes a timestamped miss marker (lyrics: 7-day retry, Genius: 30);
+  previews-style TTL also applies so an LRCLIB add lands on re-fetch.
+- **Genius token note:** copied to `apps/mobile/.env.local` as
+  `EXPO_PUBLIC_GENIUS_CLIENT_ACCESS_TOKEN` for the private dev build. Before
+  any store release it must move behind a server proxy — it is in the JS
+  bundle now. Music market research + this session's §16 rows stand.
+- **Fast jump:** letters A–Z+# on the songs tab in title sort, 60px row offset
+  with a failed-jump fallback to `scrollToOffset`; sort is now `COLLATE NOCASE`
+  (bare `asc(title)` binaries misplaced lowercase titles). Search needs no
+  debounce: 2,028-row LIKE filter runs sub-frame.
+- **Reveal now shows the real album cover** (it was an initials tile) plus the
+  album name and a SHOW LYRICS toggle with plain text, release date, writers,
+  producers. Track screen gained the same panel + a RELEASED row.
+- **Verified live, not from the device:** Genius search for `deaf note Ken
+  Carson` → id 13535369, writers/producers, `release_date_for_display`; LRCLIB
+  search → plain + synced lyrics present. **NOT verified:** any of this renders
+  on the phone — it has been off the CoreDevice tunnel since before this change;
+  playback was probe-proven natively (see 2026-11-16 entry) but the reveal and
+  lyrics surfaces have never been seen on screen.

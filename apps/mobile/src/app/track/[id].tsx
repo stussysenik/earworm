@@ -10,7 +10,8 @@ import { getTrack, nextReviewFor, type LibraryTrack } from '@/lib/library';
 import { formatDate, formatDuration } from '@/lib/format';
 import { getDemoAudioUri } from '@/lib/demoAudio';
 import { PREVIEW_SECONDS, parseYouTubeInput, resolveAudio } from '@/lib/audio';
-import { getAudioMatch, setAudioMatch } from '@/lib/db';
+import { getAudioMatch, setAudioMatch, type EnrichmentRow } from '@/lib/db';
+import { ensureEnrichment } from '@/lib/enrichment';
 import { useTokens } from '@/theme';
 
 const LENGTHS = [10, 15, 20, 30];
@@ -29,6 +30,8 @@ export default function TrackScreen() {
   const [videoId, setVideoId] = useState<string | null>(null); // pinned link, else search
   const [link, setLink] = useState('');
   const [linkError, setLinkError] = useState<string | null>(null);
+  const [enrichment, setEnrichment] = useState<EnrichmentRow | null>(null);
+  const [lyricsOpen, setLyricsOpen] = useState(false);
 
   const uri = previewUrl ?? demoUri;
   const player = useAudioPlayer(uri ? { uri } : null);
@@ -62,6 +65,17 @@ export default function TrackScreen() {
       setPreviewUrl(resolved.previewUrl);
     });
     setVideoId(getAudioMatch(track.trackId)?.youtube_id ?? null);
+    setEnrichment(null);
+    setLyricsOpen(false);
+    ensureEnrichment({
+      trackId: track.trackId,
+      title: track.title,
+      artist: track.artist,
+      album: track.album,
+      durationMs: track.durationMs,
+    }).then((row) => {
+      if (!cancelled) setEnrichment(row);
+    });
     getDemoAudioUri(track.trackId).then((next) => {
       if (!cancelled) setDemoUri(next);
     });
@@ -222,6 +236,7 @@ export default function TrackScreen() {
         <View style={{ marginTop: spacing.lg }}>
           <Row label="ADDED" value={formatDate(track?.addedAt)} />
           <Row label="LENGTH" value={formatDuration(track?.durationMs ?? 0)} />
+          <Row label="RELEASED" value={enrichment?.release_date ?? 'Not found'} />
           <Row label="NEXT REVIEW" value={due ? formatDate(due) : 'Not scheduled'} />
           <Row
             label="SOURCE"
@@ -310,6 +325,78 @@ export default function TrackScreen() {
             <View style={{ flex: 1 }} />
             <Chip label={`${lengthSec}s WINDOW`} onPress={cycleLength} />
           </View>
+        </View>
+
+        <View
+          style={{
+            marginTop: spacing.lg,
+            borderRadius: radius.md,
+            borderWidth: 1,
+            borderColor: t.line,
+            backgroundColor: t.panel,
+            padding: spacing.base,
+            gap: spacing.md,
+          }}
+        >
+          <A11yPressable
+            label="Toggle lyrics and credits"
+            onPress={() => setLyricsOpen((value) => !value)}
+            style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+          >
+            <Text style={{ color: t.faint, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 1.4 }}>
+              LYRICS + CREDITS
+            </Text>
+            <Ionicons
+              name={lyricsOpen ? 'chevron-up' : 'chevron-down'}
+              size={18}
+              color={t.faint}
+            />
+          </A11yPressable>
+
+          {lyricsOpen ? (
+            <>
+              {enrichment?.instrumental === 1 ? (
+                <Text style={{ color: t.muted, fontSize: 13 }}>Instrumental — no lyrics.</Text>
+              ) : enrichment?.lyrics_plain ? (
+                <View style={{ maxHeight: 380 }}>
+                  <ScrollView keyboardShouldPersistTaps="handled">
+                    <Text style={{ color: t.ink, fontSize: 14, lineHeight: 23 }}>
+                      {enrichment.lyrics_plain}
+                    </Text>
+                  </ScrollView>
+                </View>
+              ) : (
+                <Text style={{ color: t.faint, fontSize: 12 }}>
+                  {enrichment ? 'Not in LRCLIB.' : 'Looking up lyrics…'}
+                </Text>
+              )}
+              {enrichment?.writers ? (
+                <Row label="WRITERS" value={enrichment.writers} />
+              ) : null}
+              {enrichment?.producers ? (
+                <Row label="PRODUCERS" value={enrichment.producers} />
+              ) : null}
+              {enrichment?.genius_id ? (
+                <A11yPressable
+                  label="Open this song on Genius"
+                  onPress={() => Linking.openURL(`https://genius.com/songs/${enrichment.genius_id}`)}
+                  style={{ height: target, alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <Text style={{ color: t.accent, fontWeight: '700', fontSize: 11, letterSpacing: 1.2 }}>
+                    OPEN ON GENIUS →
+                  </Text>
+                </A11yPressable>
+              ) : null}
+            </>
+          ) : (
+            <Text style={{ color: t.faint, fontSize: 12 }}>
+              {enrichment?.lyrics_plain
+                ? 'Lyrics and credits ready — tap to expand'
+                : enrichment
+                  ? 'Not in LRCLIB — tap for credits'
+                  : 'Looking up lyrics and credits…'}
+            </Text>
+          )}
         </View>
 
         <View style={{ marginTop: spacing.lg }}>

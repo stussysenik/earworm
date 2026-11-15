@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Alert, Linking, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,6 +18,8 @@ import { A11yPressable } from '@/components/A11yPressable';
 import { MysteryArtwork, TrackArtwork } from '@/components/TrackArtwork';
 import { Waveform } from '@/components/Waveform';
 import { PREVIEW_SECONDS, resolveAudio, type AudioResolution } from '@/lib/audio';
+import { ensureEnrichment } from '@/lib/enrichment';
+import { type EnrichmentRow } from '@/lib/db';
 import { stableHash } from '@/lib/hash';
 import { getDemoAudioUri } from '@/lib/demoAudio';
 import { useTokens } from '@/theme';
@@ -51,6 +53,8 @@ export default function ReviewScreen() {
   const status = useAudioPlayerStatus(player);
   const started = useRef(false);
   const boundPlayer = useRef<typeof player | null>(null);
+  const [enrichment, setEnrichment] = useState<EnrichmentRow | null>(null);
+  const [lyricsOpen, setLyricsOpen] = useState(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const current = queue[index] ?? null;
@@ -65,6 +69,8 @@ export default function ReviewScreen() {
     setDemoUri(null);
     if (!current) return;
     setPreviewUrl(null);
+    setEnrichment(null);
+    setLyricsOpen(false);
     resolveAudio(current.track_id, current.title, current.artist, current.duration_ms).then(
       (resolved) => {
         setAudio(resolved);
@@ -73,6 +79,24 @@ export default function ReviewScreen() {
     );
     getDemoAudioUri(`${current.track_id}:${current.segment_index}`).then(setDemoUri);
   }, [current?.track_id, current?.segment_index]);
+
+  useEffect(() => {
+    if (phase !== 'revealed' || !current) return;
+    let cancelled = false;
+    ensureEnrichment({
+      trackId: current.track_id,
+      title: current.title,
+      artist: current.artist,
+      album: current.album,
+      durationMs: current.duration_ms,
+    }).then((row) => {
+      if (!cancelled) setEnrichment(row);
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, current?.track_id]);
 
   // A preview is a 30s MP3, so the snippet is a window inside it: seek on the
   // rising edge, play natively, let the timer stop at snippetSeconds. The same
@@ -258,7 +282,7 @@ export default function ReviewScreen() {
           {phase === 'listen' ? (
             <MysteryArtwork size={120} />
           ) : (
-            <TrackArtwork title={current.title} size={120} />
+            <TrackArtwork title={current.title} artworkUrl={current.artwork_url} size={120} />
           )}
           <Text
             accessibilityLiveRegion="polite"
@@ -274,9 +298,74 @@ export default function ReviewScreen() {
             {phase === 'listen' ? 'Unknown track' : current.title}
           </Text>
           {phase === 'revealed' && (
-            <Text style={{ color: t.muted, fontSize: 15, marginTop: 4 }}>
-              {current.artist}
-            </Text>
+            <>
+              <Text style={{ color: t.muted, fontSize: 15, marginTop: 4 }}>
+                {current.artist}
+              </Text>
+              {current.album ? (
+                <Text style={{ color: t.faint, fontSize: 13, marginTop: 2 }}>{current.album}</Text>
+              ) : null}
+              <A11yPressable
+                label="Toggle lyrics and credits"
+                onPress={() => setLyricsOpen((value) => !value)}
+                style={{
+                  marginTop: spacing.sm,
+                  paddingVertical: 5,
+                  paddingHorizontal: spacing.md,
+                  borderRadius: radius.sm,
+                  borderWidth: 1,
+                  borderColor: t.line,
+                }}
+              >
+                <Text style={{ color: t.muted, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 1.4 }}>
+                  {lyricsOpen ? 'HIDE LYRICS' : 'SHOW LYRICS'}
+                </Text>
+              </A11yPressable>
+              {lyricsOpen ? (
+                <ScrollView
+                  keyboardShouldPersistTaps="handled"
+                  style={{ maxHeight: 260, alignSelf: 'stretch', marginTop: spacing.sm }}
+                >
+                  {enrichment?.instrumental === 1 ? (
+                    <Text style={{ color: t.muted, fontSize: 13 }}>Instrumental — no lyrics.</Text>
+                  ) : enrichment?.lyrics_plain ? (
+                    <Text style={{ color: t.ink, fontSize: 13, lineHeight: 21 }}>
+                      {enrichment.lyrics_plain}
+                    </Text>
+                  ) : (
+                    <Text style={{ color: t.faint, fontSize: 12 }}>
+                      {enrichment ? 'Not in LRCLIB.' : 'Looking up lyrics…'}
+                    </Text>
+                  )}
+                  {enrichment?.release_date ? (
+                    <Text style={{ color: t.faint, fontSize: 12, marginTop: spacing.sm }}>
+                      RELEASED · {enrichment.release_date}
+                    </Text>
+                  ) : null}
+                  {enrichment?.writers ? (
+                    <Text style={{ color: t.faint, fontSize: 12, marginTop: 4 }}>
+                      WRITTEN BY · {enrichment.writers}
+                    </Text>
+                  ) : null}
+                  {enrichment?.producers ? (
+                    <Text style={{ color: t.faint, fontSize: 12, marginTop: 4 }}>
+                      PRODUCED BY · {enrichment.producers}
+                    </Text>
+                  ) : null}
+                  {enrichment?.genius_id ? (
+                    <A11yPressable
+                      label="Open this song on Genius"
+                      onPress={() => Linking.openURL(`https://genius.com/songs/${enrichment.genius_id}`)}
+                      style={{ marginTop: spacing.sm, marginBottom: spacing.md }}
+                    >
+                      <Text style={{ color: t.accent, fontWeight: '700', fontSize: 12, letterSpacing: 1 }}>
+                        OPEN ON GENIUS →
+                      </Text>
+                    </A11yPressable>
+                  ) : null}
+                </ScrollView>
+              ) : null}
+            </>
           )}
           {audio?.source === 'demo' && !flagged && (
             <Text

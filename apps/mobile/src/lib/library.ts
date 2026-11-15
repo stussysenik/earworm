@@ -95,7 +95,9 @@ export function listLibrary(
         : undefined,
     )
     .orderBy(
-      ...(sort === 'title' ? [asc(tracks.title)] : [desc(tracks.addedAt), asc(tracks.artist)]),
+      ...(sort === 'title'
+        ? [sql`${tracks.title} COLLATE NOCASE ASC`, sql`${tracks.artist} COLLATE NOCASE ASC`]
+        : [desc(tracks.addedAt), sql`${tracks.artist} COLLATE NOCASE ASC`]),
     )
     .limit(limit);
 
