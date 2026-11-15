@@ -1,24 +1,53 @@
 import { useCallback, useState } from 'react';
-import { FlatList, Text, TextInput, View } from 'react-native';
+import { FlatList, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { spacing, radius, target } from '@earworm/ui';
 import { A11yPressable } from '@/components/A11yPressable';
 import { TrackArtwork } from '@/components/TrackArtwork';
-import { listLibrary, type LibraryTrack } from '@/lib/library';
-import { formatDate, formatDuration } from '@/lib/format';
+import { TrackRow } from '@/components/TrackRow';
+import {
+  listAlbums,
+  listArtists,
+  listLibrary,
+  type AlbumSummary,
+  type ArtistSummary,
+  type LibrarySort,
+  type LibraryTrack,
+} from '@/lib/library';
+import { formatDate } from '@/lib/format';
 import { useTokens } from '@/theme';
+
+type Tab = 'songs' | 'artists' | 'albums';
+
+const TABS: Array<{ id: Tab; label: string; placeholder: string }> = [
+  { id: 'songs', label: 'SONGS', placeholder: 'Search title, artist, album' },
+  { id: 'artists', label: 'ARTISTS', placeholder: 'Search artists' },
+  { id: 'albums', label: 'ALBUMS', placeholder: 'Search albums' },
+];
 
 export default function LibraryScreen() {
   const t = useTokens();
+  const { width } = useWindowDimensions();
+  const [tab, setTab] = useState<Tab>('songs');
   const [search, setSearch] = useState('');
-  const [rows, setRows] = useState<LibraryTrack[]>([]);
+  const [sort, setSort] = useState<LibrarySort>('newest');
+  const [songs, setSongs] = useState<LibraryTrack[]>([]);
+  const [artists, setArtists] = useState<ArtistSummary[]>([]);
+  const [albums, setAlbums] = useState<AlbumSummary[]>([]);
 
   useFocusEffect(
     useCallback(() => {
-      setRows(listLibrary(search));
-    }, [search]),
+      setSongs(listLibrary(search, sort));
+      setArtists(listArtists(search));
+      setAlbums(listAlbums(search));
+    }, [search, sort]),
   );
+
+  const cell = Math.floor((width - spacing.lg * 2 - spacing.md) / 2);
+  const active = TABS.find((entry) => entry.id === tab)!;
+  const count = tab === 'songs' ? songs.length : tab === 'artists' ? artists.length : albums.length;
+  const noun = tab === 'songs' ? 'TRACK' : tab === 'artists' ? 'ARTIST' : 'ALBUM';
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
@@ -27,8 +56,6 @@ export default function LibraryScreen() {
           paddingHorizontal: spacing.lg,
           paddingTop: 56,
           paddingBottom: spacing.md,
-          borderBottomWidth: 1,
-          borderBottomColor: t.line,
           flexDirection: 'row',
           alignItems: 'center',
           gap: spacing.sm,
@@ -46,21 +73,21 @@ export default function LibraryScreen() {
             Library
           </Text>
           <Text style={{ color: t.faint, fontSize: 11, fontFamily: 'Menlo', marginTop: 2 }}>
-            {rows.length} {rows.length === 1 ? 'TRACK' : 'TRACKS'}
-            {search ? ' MATCHING' : ' · NEWEST FIRST'}
+            {count} {count === 1 ? noun : `${noun}S`}
+            {search ? ' MATCHING' : ''}
           </Text>
         </View>
       </View>
 
-      <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md }}>
+      <View style={{ paddingHorizontal: spacing.lg }}>
         <TextInput
           value={search}
           onChangeText={setSearch}
-          placeholder="Search title, artist, album"
+          placeholder={active.placeholder}
           placeholderTextColor={t.faint}
           autoCorrect={false}
           clearButtonMode="while-editing"
-          accessibilityLabel="Search library"
+          accessibilityLabel={active.placeholder}
           style={{
             height: 44,
             borderRadius: radius.md,
@@ -74,61 +101,201 @@ export default function LibraryScreen() {
         />
       </View>
 
-      <FlatList
-        data={rows}
-        keyExtractor={(item) => item.trackId}
-        contentContainerStyle={{
+      <View
+        style={{
+          flexDirection: 'row',
+          gap: spacing.lg,
+          paddingHorizontal: spacing.lg,
+          borderBottomWidth: 1,
+          borderBottomColor: t.line,
+          marginTop: spacing.sm,
+        }}
+      >
+        {TABS.map((entry) => {
+          const on = entry.id === tab;
+          return (
+            <A11yPressable
+              key={entry.id}
+              label={`${entry.label.toLowerCase()} view`}
+              onPress={() => setTab(entry.id)}
+              style={{ paddingVertical: spacing.md }}
+            >
+              <Text
+                style={{
+                  color: on ? t.ink : t.faint,
+                  fontWeight: '700',
+                  fontSize: 12,
+                  letterSpacing: 1.4,
+                }}
+              >
+                {entry.label}
+              </Text>
+              <View
+                style={{
+                  height: 2,
+                  marginTop: 6,
+                  borderRadius: 1,
+                  backgroundColor: on ? t.accent : 'transparent',
+                }}
+              />
+            </A11yPressable>
+          );
+        })}
+      </View>
+
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
           paddingHorizontal: spacing.lg,
           paddingTop: spacing.sm,
-          paddingBottom: spacing.xl,
+          paddingBottom: spacing.xs,
         }}
-        keyboardShouldPersistTaps="handled"
-        ListEmptyComponent={
-          <View style={{ paddingTop: spacing.xl }}>
-            <Text style={{ color: t.ink, fontWeight: '700', fontSize: 15 }}>
-              {search ? 'Nothing matches that' : 'No tracks yet'}
-            </Text>
-            <Text style={{ color: t.muted, fontSize: 13, lineHeight: 20, marginTop: 6 }}>
-              {search
-                ? 'Clear the search to see everything saved on this phone.'
-                : 'Sync Spotify in Settings — the library lands here, newest first.'}
-            </Text>
-          </View>
-        }
-        renderItem={({ item }) => (
+      >
+        <Text
+          style={{ flex: 1, color: t.faint, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 1.2 }}
+        >
+          {tab === 'songs'
+            ? sort === 'newest'
+              ? 'NEWEST SAVED FIRST'
+              : 'TITLE A–Z'
+            : tab === 'artists'
+              ? 'A–Z · NEWEST SAVE SHOWN'
+              : 'NEWEST SAVED FIRST'}
+        </Text>
+        {tab === 'songs' ? (
           <A11yPressable
-            label={`${item.title} by ${item.artist}. Added ${formatDate(item.addedAt)}. ${formatDuration(item.durationMs)}.`}
-            onPress={() => router.push(`/track/${item.trackId}`)}
+            label={sort === 'newest' ? 'Sorting by newest, switch to title' : 'Sorting by title, switch to newest'}
+            onPress={() => setSort((value) => (value === 'newest' ? 'title' : 'newest'))}
             style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: spacing.md,
-              paddingVertical: spacing.md,
-              borderBottomWidth: 1,
-              borderBottomColor: t.line,
+              paddingVertical: 5,
+              paddingHorizontal: spacing.sm,
+              borderRadius: radius.sm,
+              borderWidth: 1,
+              borderColor: t.line,
             }}
           >
-            <TrackArtwork title={item.title} size={44} />
-            <View style={{ flex: 1 }}>
-              <Text numberOfLines={1} style={{ color: t.ink, fontWeight: '700', fontSize: 15 }}>
-                {item.title}
-              </Text>
-              <Text numberOfLines={1} style={{ color: t.muted, fontSize: 12, marginTop: 2 }}>
-                {item.artist}
-                {item.album ? ` · ${item.album}` : ''}
-              </Text>
-            </View>
-            <View style={{ alignItems: 'flex-end' }}>
-              <Text style={{ color: t.faint, fontSize: 10, fontFamily: 'Menlo' }}>
-                {formatDate(item.addedAt)}
-              </Text>
-              <Text style={{ color: t.faint, fontSize: 10, fontFamily: 'Menlo', marginTop: 3 }}>
-                {formatDuration(item.durationMs)}
-              </Text>
-            </View>
+            <Text style={{ color: t.muted, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 1 }}>
+              {sort === 'newest' ? 'DATE ↓' : 'A–Z ↑'}
+            </Text>
           </A11yPressable>
-        )}
-      />
+        ) : null}
+      </View>
+
+      {tab === 'songs' ? (
+        <FlatList
+          data={songs}
+          keyExtractor={(item) => item.trackId}
+          contentContainerStyle={{
+            paddingHorizontal: spacing.lg,
+            paddingBottom: spacing.xxl,
+          }}
+          keyboardShouldPersistTaps="handled"
+          initialNumToRender={16}
+          windowSize={11}
+          ListEmptyComponent={<Empty search={search} />}
+          renderItem={({ item }) => <TrackRow item={item} />}
+        />
+      ) : null}
+
+      {tab === 'artists' ? (
+        <FlatList
+          data={artists}
+          keyExtractor={(item) => item.name}
+          contentContainerStyle={{
+            paddingHorizontal: spacing.lg,
+            paddingBottom: spacing.xxl,
+          }}
+          keyboardShouldPersistTaps="handled"
+          initialNumToRender={16}
+          windowSize={11}
+          ListEmptyComponent={<Empty search={search} />}
+          renderItem={({ item }) => <ArtistRow item={item} />}
+        />
+      ) : null}
+
+      {tab === 'albums' ? (
+        <FlatList
+          data={albums}
+          keyExtractor={(item) => item.album}
+          numColumns={2}
+          columnWrapperStyle={{ gap: spacing.md }}
+          contentContainerStyle={{
+            paddingHorizontal: spacing.lg,
+            paddingTop: spacing.sm,
+            paddingBottom: spacing.xxl,
+          }}
+          keyboardShouldPersistTaps="handled"
+          initialNumToRender={10}
+          windowSize={9}
+          ListEmptyComponent={<Empty search={search} />}
+          renderItem={({ item }) => <AlbumCell item={item} size={cell} />}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+function ArtistRow({ item }: { item: ArtistSummary }) {
+  const t = useTokens();
+  return (
+    <A11yPressable
+      label={`${item.name}. ${item.total} ${item.total === 1 ? 'track' : 'tracks'}, newest ${formatDate(item.newest)}.`}
+      onPress={() => router.push({ pathname: '/artist', params: { name: item.name } })}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.md,
+        paddingVertical: spacing.sm,
+        borderBottomWidth: 1,
+        borderBottomColor: t.line,
+      }}
+    >
+      <TrackArtwork title={item.name} artworkUrl={item.artworkUrl} size={44} />
+      <View style={{ flex: 1 }}>
+        <Text numberOfLines={1} style={{ color: t.ink, fontWeight: '700', fontSize: 15 }}>
+          {item.name}
+        </Text>
+        <Text style={{ color: t.muted, fontSize: 12, marginTop: 2 }}>
+          {item.total} {item.total === 1 ? 'track' : 'tracks'} · newest {formatDate(item.newest)}
+        </Text>
+      </View>
+      <Ionicons name="chevron-forward" size={18} color={t.faint} />
+    </A11yPressable>
+  );
+}
+
+function AlbumCell({ item, size }: { item: AlbumSummary; size: number }) {
+  const t = useTokens();
+  return (
+    <A11yPressable
+      label={`${item.album} by ${item.artist}. ${item.total} ${item.total === 1 ? 'track' : 'tracks'}.`}
+      onPress={() => router.push({ pathname: '/album', params: { album: item.album } })}
+      style={{ width: size, marginBottom: spacing.base }}
+    >
+      <TrackArtwork title={item.album} artworkUrl={item.artworkUrl} size={size} />
+      <Text numberOfLines={1} style={{ color: t.ink, fontWeight: '700', fontSize: 13, marginTop: 6 }}>
+        {item.album}
+      </Text>
+      <Text numberOfLines={1} style={{ color: t.muted, fontSize: 11, marginTop: 2 }}>
+        {item.artist} · {item.total}
+      </Text>
+    </A11yPressable>
+  );
+}
+
+function Empty({ search }: { search: string }) {
+  const t = useTokens();
+  return (
+    <View style={{ paddingTop: spacing.xl }}>
+      <Text style={{ color: t.ink, fontWeight: '700', fontSize: 15 }}>
+        {search ? 'Nothing matches that' : 'No tracks yet'}
+      </Text>
+      <Text style={{ color: t.muted, fontSize: 13, lineHeight: 20, marginTop: 6 }}>
+        {search
+          ? 'Clear the search to see everything saved on this phone.'
+          : 'Sync Spotify in Settings — the library lands here, newest first.'}
+      </Text>
     </View>
   );
 }

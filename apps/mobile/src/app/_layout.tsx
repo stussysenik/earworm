@@ -31,6 +31,8 @@ function RootStack() {
         <Stack.Screen name="index" />
         <Stack.Screen name="login" />
         <Stack.Screen name="library" />
+        <Stack.Screen name="artist" />
+        <Stack.Screen name="album" />
         <Stack.Screen name="track/[id]" />
         <Stack.Screen name="review" />
         <Stack.Screen name="streak" />

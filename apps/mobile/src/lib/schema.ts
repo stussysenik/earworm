@@ -23,6 +23,14 @@ export const fsrsCards = sqliteTable('fsrs_cards', {
   payload: text('payload').notNull(),
 });
 
+export const previews = sqliteTable('previews', {
+  trackId: text('track_id').primaryKey(),
+  previewUrl: text('preview_url').notNull(),
+  durationS: integer('duration_s').notNull().default(0),
+  provider: text('provider').notNull().default('deezer'),
+  resolvedAt: integer('resolved_at').notNull(),
+});
+
 export const audioMatches = sqliteTable('audio_matches', {
   trackId: text('track_id').primaryKey(),
   youtubeId: text('youtube_id').notNull(),

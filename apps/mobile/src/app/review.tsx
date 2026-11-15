@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { WebView } from 'react-native-webview';
-import { useAudioPlayer } from 'expo-audio';
+import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { Ionicons } from '@expo/vector-icons';
 import { spacing, radius, target } from '@earworm/ui';
 import {
@@ -18,7 +17,8 @@ import { previewSchedule, type Grade } from '@earworm/core';
 import { A11yPressable } from '@/components/A11yPressable';
 import { MysteryArtwork, TrackArtwork } from '@/components/TrackArtwork';
 import { Waveform } from '@/components/Waveform';
-import { resolveYouTubeId, type AudioResolution } from '@/lib/audio';
+import { PREVIEW_SECONDS, resolveAudio, type AudioResolution } from '@/lib/audio';
+import { stableHash } from '@/lib/hash';
 import { getDemoAudioUri } from '@/lib/demoAudio';
 import { useTokens } from '@/theme';
 
@@ -45,7 +45,11 @@ export default function ReviewScreen() {
   const [done, setDone] = useState(0);
   const [flagged, setFlagged] = useState(false);
   const [demoUri, setDemoUri] = useState<string | null>(null);
-  const player = useAudioPlayer(demoUri ? { uri: demoUri } : null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const uri = previewUrl ?? demoUri;
+  const player = useAudioPlayer(uri ? { uri } : null);
+  const status = useAudioPlayerStatus(player);
+  const started = useRef(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const current = queue[index] ?? null;
@@ -59,20 +63,31 @@ export default function ReviewScreen() {
     setFlagged(false);
     setDemoUri(null);
     if (!current) return;
-    resolveYouTubeId(current.track_id, current.title, current.artist).then(setAudio);
+    setPreviewUrl(null);
+    resolveAudio(current.track_id, current.title, current.artist, current.duration_ms).then(
+      (resolved) => {
+        setAudio(resolved);
+        if (resolved.source === 'preview' && resolved.previewUrl) setPreviewUrl(resolved.previewUrl);
+      },
+    );
     getDemoAudioUri(`${current.track_id}:${current.segment_index}`).then(setDemoUri);
   }, [current?.track_id, current?.segment_index]);
 
-  // Demo audio pauses/resumes natively; YouTube pause remounts the hidden
-  // player (resume restarts the 15s snippet) — known tradeoff, see journal.
+  // A preview is a 30s MP3, so the snippet is a window inside it: seek on the
+  // rising edge, play natively, let the timer stop at snippetSeconds. The same
+  // card always hears the same window; different cards land elsewhere.
   useEffect(() => {
-    const wantsDemo = audio?.source === 'demo' || flagged;
-    if (wantsDemo) {
-      if (playing) player.play();
-      else player.pause();
+    if (!playing) {
+      started.current = false;
+      player.pause();
+      return;
     }
-    // player reference changes when the card's demo wav loads
-  }, [playing, audio?.source, flagged, player]);
+    if (started.current || !status.isLoaded) return;
+    started.current = true;
+    const windowSec = Math.max(1, PREVIEW_SECONDS - snippetSeconds);
+    const offset = stableHash(`${current?.track_id ?? ''}:${current?.segment_index ?? 0}`) % windowSec;
+    void player.seekTo(offset).then(() => player.play());
+  }, [playing, status.isLoaded, player, snippetSeconds, current?.track_id, current?.segment_index]);
 
   useEffect(() => {
     const tick = 100;
@@ -101,7 +116,7 @@ export default function ReviewScreen() {
         trackId: current.track_id,
         segmentIndex: current.segment_index,
         grade: value,
-        audioSource: audio?.source === 'youtube' && !flagged ? 'youtube' : 'demo',
+        audioSource: audio?.source === 'preview' && !flagged ? 'preview' : 'demo',
         strategy,
         now: new Date(),
       });
@@ -173,20 +188,6 @@ export default function ReviewScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      {/* YouTube audio: audio-only iframe in a ≥200px² WebView, hidden off-screen.
-          Mounting starts the snippet; pause unmounts, resume restarts it. */}
-      {audio?.youtubeId && audio?.source === 'youtube' && !flagged && playing && (
-        <WebView
-          originWhitelist={['*']}
-          source={{
-            uri: `https://www.youtube.com/embed/${audio.youtubeId}?autoplay=1&playsinline=1`,
-          }}
-          mediaPlaybackRequiresUserAction={false}
-          allowsInlineMediaPlayback
-          style={{ position: 'absolute', width: 220, height: 220, top: -240 }}
-        />
-      )}
-
       <View
         style={{
           paddingHorizontal: spacing.lg,
@@ -221,10 +222,18 @@ export default function ReviewScreen() {
           onPress={() => {
             flagAudioMatch(current.track_id);
             setFlagged(true);
+            setPreviewUrl(null);
             setAudio((prev) =>
               prev
-                ? { ...prev, youtubeId: null, source: 'demo', flagged: true }
-                : { youtubeId: null, confidence: 0, flagged: true, source: 'demo' },
+                ? { ...prev, youtubeId: null, previewUrl: null, source: 'demo', flagged: true }
+                : {
+                    youtubeId: null,
+                    previewUrl: null,
+                    previewDurationSec: 0,
+                    confidence: 0,
+                    flagged: true,
+                    source: 'demo',
+                  },
             );
             Alert.alert(
               'Noted',

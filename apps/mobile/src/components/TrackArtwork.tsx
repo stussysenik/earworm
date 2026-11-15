@@ -1,15 +1,29 @@
+import { Image } from 'expo-image';
 import { Text, View } from 'react-native';
 import { useTokens } from '@/theme';
 
 interface Props {
   title: string;
+  artworkUrl?: string | null;
   size?: number;
 }
 
-// Deterministic riso-tile placeholder until real album art ships.
-// Pre-reveal this renders a "?" tile instead — identity stays hidden.
-export function TrackArtwork({ title, size = 48 }: Props) {
+// Real cover when Spotify gave us one; the riso tile is the fallback so a
+// missing image never leaves a hole in the row.
+export function TrackArtwork({ title, artworkUrl, size = 48 }: Props) {
   const t = useTokens();
+  if (artworkUrl) {
+    return (
+      <Image
+        source={{ uri: artworkUrl }}
+        style={{ width: size, height: size, borderRadius: size >= 96 ? 16 : 10 }}
+        contentFit="cover"
+        transition={120}
+        cachePolicy="memory-disk"
+        accessible={false}
+      />
+    );
+  }
   const hue = hashString(title) % 360;
   const initials = initialsOf(title);
   return (
@@ -18,7 +32,7 @@ export function TrackArtwork({ title, size = 48 }: Props) {
       style={{
         width: size,
         height: size,
-        borderRadius: 12,
+        borderRadius: size >= 96 ? 16 : 10,
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: `hsl(${hue} 45% 32%)`,

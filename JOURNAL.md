@@ -173,3 +173,25 @@ Append-only. A changed mind is a new entry marking the old one superseded.
   `audio_matches` and plays it immediately. The key only buys automatic matching.
 - **Auth logs kept on purpose** (`[earworm] auth:` / `[earworm] sync:`) until a
   login is watched end to end; they were the only signal for the spinner hang.
+
+## 2026-11-15 — Audio actually plays: Deezer previews, YouTube demoted to video
+
+- **The failure was the transport, not the match.** A hidden `<WebView>` embed
+  can refuse autoplay in WKWebView and report nothing — no error, no state, no
+  sound. Driving the IFrame API exposes `onError` codes, but an MP3 does not
+  have this problem at all.
+- **Deezer Simple API is now the primary audio source.** No token, a 30s
+  `audio/mpeg` preview per track, played natively by `expo-audio` — the same
+  path the demo tone already used. Resolution order: cached preview → Deezer →
+  YouTube → demo tone.
+- **The Deezer query ladder matters.** `"Ken Carson, Playboi Carti deaf note
+  (with Playboi Carti)"` returns 0 results; the API chokes on commas and
+  brackets. Queries now strip bracketed suffixes, use the first artist only,
+  and fall back to title-only before giving up.
+- **YouTube keeps the video, loses the audio job.** Search now filters
+  `videoEmbeddable=true` and picks the hit whose duration is closest to the
+  Spotify track; the track screen mounts it on demand as "WATCH VIDEO".
+- **Segment control.** A card's snippet is a deterministic window inside the
+  preview (`hash(track:segment) % (30 − snippet)`), so a card always hears the
+  same phrase and different cards land elsewhere. The track screen adds
+  shuffle, ±5s start and a 10/15/20/30s window.

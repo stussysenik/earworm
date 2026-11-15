@@ -1,30 +1,50 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, ScrollView, Text, TextInput, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { WebView } from 'react-native-webview';
-import { useAudioPlayer } from 'expo-audio';
+import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { spacing, radius, target } from '@earworm/ui';
 import { A11yPressable } from '@/components/A11yPressable';
 import { TrackArtwork } from '@/components/TrackArtwork';
+import { YouTubePlayer } from '@/components/YouTubePlayer';
 import { getTrack, nextReviewFor, type LibraryTrack } from '@/lib/library';
 import { formatDate, formatDuration } from '@/lib/format';
 import { getDemoAudioUri } from '@/lib/demoAudio';
-import { parseYouTubeInput, resolveYouTubeId, type AudioResolution } from '@/lib/audio';
+import {
+  PREVIEW_SECONDS,
+  parseYouTubeInput,
+  resolveAudio,
+  resolveYouTubeId,
+} from '@/lib/audio';
 import { setAudioMatch } from '@/lib/db';
 import { useTokens } from '@/theme';
+
+const LENGTHS = [10, 15, 20, 30];
 
 export default function TrackScreen() {
   const t = useTokens();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [track, setTrack] = useState<LibraryTrack | null>(null);
   const [due, setDue] = useState<string | null>(null);
-  const [audio, setAudio] = useState<AudioResolution | null>(null);
-  const [playing, setPlaying] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [demoUri, setDemoUri] = useState<string | null>(null);
+  const [source, setSource] = useState<'preview' | 'youtube' | 'demo'>('demo');
+  const [playing, setPlaying] = useState(false);
+  const [startSec, setStartSec] = useState(0);
+  const [lengthSec, setLengthSec] = useState(15);
+  const [videoId, setVideoId] = useState<string | null>(null);
+  const [watch, setWatch] = useState(false);
+  const [videoBusy, setVideoBusy] = useState(false);
+  const [videoError, setVideoError] = useState<number | null>(null);
   const [link, setLink] = useState('');
   const [linkError, setLinkError] = useState<string | null>(null);
-  const player = useAudioPlayer(demoUri ? { uri: demoUri } : null);
+
+  const uri = previewUrl ?? demoUri;
+  const player = useAudioPlayer(uri ? { uri } : null);
+  const status = useAudioPlayerStatus(player);
+  const started = useRef(false);
+  const timeRef = useRef(0);
+  timeRef.current = status.currentTime;
 
   useFocusEffect(
     useCallback(() => {
@@ -38,35 +58,98 @@ export default function TrackScreen() {
   useEffect(() => {
     if (!track) return;
     setPlaying(false);
-    setAudio(null);
-    resolveYouTubeId(track.trackId, track.title, track.artist).then(setAudio);
-    getDemoAudioUri(track.trackId).then(setDemoUri);
+    setPreviewUrl(null);
+    setDemoUri(null);
+    setSource('demo');
+    setVideoId(null);
+    setWatch(false);
+    setStartSec(0);
+    let cancelled = false;
+    resolveAudio(track.trackId, track.title, track.artist, track.durationMs).then((resolved) => {
+      if (cancelled) return;
+      setSource(resolved.source);
+      setPreviewUrl(resolved.previewUrl);
+      setVideoId(resolved.youtubeId);
+    });
+    getDemoAudioUri(track.trackId).then((next) => {
+      if (!cancelled) setDemoUri(next);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [track?.trackId]);
 
-  // Demo audio pauses natively; YouTube is an iframe, so pause unmounts it and
-  // resume restarts the snippet (same tradeoff as the review screen).
+  // Native preview playback: seek to the chosen start on the rising edge, then
+  // let the clock stop the window. No WebView involved in making sound.
   useEffect(() => {
-    if (audio?.source !== 'demo') return;
-    if (playing) player.play();
-    else player.pause();
-  }, [playing, audio?.source, player]);
+    if (!playing) {
+      started.current = false;
+      player.pause();
+      return;
+    }
+    if (started.current || !status.isLoaded) return;
+    started.current = true;
+    void player.seekTo(startSec).then(() => player.play());
+  }, [playing, status.isLoaded, player, startSec]);
 
-  const youtubeId = audio?.source === 'youtube' ? audio.youtubeId : null;
+  useEffect(() => {
+    if (!playing) return;
+    const timer = setInterval(() => {
+      if (timeRef.current >= startSec + lengthSec) {
+        player.pause();
+        setPlaying(false);
+      }
+    }, 200);
+    return () => clearInterval(timer);
+  }, [playing, startSec, lengthSec, player]);
 
-  // A manual match is the escape hatch: it works with no API key and beats a
-  // wrong auto-match. Saved to the same cache the automatic resolver reads.
+  const previewSeconds = status.duration || PREVIEW_SECONDS;
+  const totalSeconds = Math.max(lengthSec, Math.floor(previewSeconds));
+  const playFrom = (seconds: number) => {
+    const next = Math.max(0, Math.min(seconds, Math.max(0, previewSeconds - lengthSec)));
+    setStartSec(next);
+    if (playing) {
+      void player.seekTo(next).then(() => player.play());
+    }
+  };
+
+  const shuffle = () => {
+    if (!playing) setPlaying(true);
+    const floor = Math.max(0, Math.floor(previewSeconds - lengthSec));
+    playFrom(floor > 0 ? Math.floor(Math.random() * floor) : 0);
+  };
+
+  const cycleLength = () => {
+    const index = LENGTHS.indexOf(lengthSec);
+    setLengthSec(LENGTHS[(index + 1) % LENGTHS.length]);
+  };
+
+  const openVideo = async () => {
+    if (videoId) {
+      setWatch(true);
+      return;
+    }
+    if (!track) return;
+    setVideoBusy(true);
+    const match = await resolveYouTubeId(track.trackId, track.title, track.artist, track.durationMs);
+    setVideoBusy(false);
+    setVideoId(match.youtubeId);
+    if (match.youtubeId) setWatch(true);
+  };
+
   const saveLink = () => {
     if (!track) return;
-    const videoId = parseYouTubeInput(link);
-    if (!videoId) {
+    const parsed = parseYouTubeInput(link);
+    if (!parsed) {
       setLinkError('No video id in that link.');
       return;
     }
-    setAudioMatch(track.trackId, videoId, 1, 'manual');
-    setAudio({ youtubeId: videoId, confidence: 1, flagged: false, source: 'youtube' });
+    setAudioMatch(track.trackId, parsed, 1, 'manual');
+    setVideoId(parsed);
+    setVideoError(null);
+    setWatch(true);
     setLink('');
     setLinkError(null);
-    setPlaying(true);
   };
 
   return (
@@ -95,7 +178,11 @@ export default function TrackScreen() {
 
       <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 48 }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.base }}>
-          <TrackArtwork title={track?.title ?? '?'} size={96} />
+          <TrackArtwork
+            title={track?.title ?? '?'}
+            artworkUrl={track?.artworkUrl ?? null}
+            size={96}
+          />
           <View style={{ flex: 1 }}>
             <Text
               accessibilityRole="header"
@@ -106,6 +193,36 @@ export default function TrackScreen() {
             <Text style={{ color: t.muted, fontSize: 15, marginTop: 4 }}>{track?.artist ?? ''}</Text>
             {track?.album ? (
               <Text style={{ color: t.faint, fontSize: 13, marginTop: 2 }}>{track.album}</Text>
+            ) : null}
+            {track ? (
+              <View style={{ flexDirection: 'row', gap: spacing.base, marginTop: spacing.sm }}>
+                <A11yPressable
+                  label={`Open artist ${track.artist}`}
+                  onPress={() =>
+                    router.push({ pathname: '/artist', params: { name: track.artist } })
+                  }
+                >
+                  <Text
+                    style={{ color: t.accent, fontSize: 11, fontWeight: '700', letterSpacing: 1 }}
+                  >
+                    ARTIST →
+                  </Text>
+                </A11yPressable>
+                {track.album ? (
+                  <A11yPressable
+                    label={`Open album ${track.album}`}
+                    onPress={() =>
+                      router.push({ pathname: '/album', params: { album: track.album } })
+                    }
+                  >
+                    <Text
+                      style={{ color: t.accent, fontSize: 11, fontWeight: '700', letterSpacing: 1 }}
+                    >
+                      ALBUM →
+                    </Text>
+                  </A11yPressable>
+                ) : null}
+              </View>
             ) : null}
           </View>
         </View>
@@ -127,68 +244,142 @@ export default function TrackScreen() {
             borderWidth: 1,
             borderColor: t.line,
             backgroundColor: t.panel,
-            overflow: 'hidden',
+            padding: spacing.base,
+            gap: spacing.md,
           }}
         >
-          {playing && youtubeId ? (
-            <WebView
-              originWhitelist={['*']}
-              source={{ uri: `https://www.youtube.com/embed/${youtubeId}?autoplay=1&playsinline=1` }}
-              mediaPlaybackRequiresUserAction={false}
-              allowsInlineMediaPlayback
-              style={{ width: '100%', height: 210, backgroundColor: '#000' }}
-            />
-          ) : null}
-
-          <View
-            style={{
-              padding: spacing.base,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: spacing.md,
-            }}
-          >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
             <A11yPressable
               label={playing ? 'Pause audio' : 'Play audio'}
               onPress={() => setPlaying((value) => !value)}
-              disabled={!audio}
+              disabled={!uri}
               style={{
-                height: 48,
-                width: 48,
-                borderRadius: 24,
-                backgroundColor: audio ? t.accent : t.panel2,
+                height: 52,
+                width: 52,
+                borderRadius: 26,
+                backgroundColor: uri ? t.accent : t.panel2,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
               <Ionicons
                 name={playing ? 'pause' : 'play'}
-                size={22}
-                color={audio ? t.onAccent : t.faint}
+                size={24}
+                color={uri ? t.onAccent : t.faint}
               />
             </A11yPressable>
+
             <View style={{ flex: 1 }}>
               <Text style={{ color: t.ink, fontWeight: '700', fontSize: 14 }}>
-                {audio
-                  ? audio.source === 'youtube'
-                    ? 'YouTube audio'
-                    : 'Generated tone'
+                {source === 'preview' ? 'Deezer preview' : source === 'demo' ? 'Generated tone' : 'Audio'}
+              </Text>
+              <Text style={{ color: t.muted, fontSize: 12, marginTop: 2, fontVariant: ['tabular-nums'] }}>
+                {uri
+                  ? `${clock(status.currentTime)} · window ${clock(startSec)} → ${clock(startSec + lengthSec)} of ${clock(previewSeconds)}`
                   : 'Resolving audio…'}
               </Text>
-              <Text style={{ color: t.muted, fontSize: 12, marginTop: 2, lineHeight: 18 }}>
-                {audio
-                  ? audio.source === 'youtube'
-                    ? 'Matched video, played inline. Nothing is downloaded or rehosted.'
-                    : 'No YouTube match or key — a tone stands in so the card still works.'
-                  : 'Checking the local match cache, then YouTube.'}
-              </Text>
             </View>
+
+            <A11yPressable
+              label="Shuffle to a random segment"
+              onPress={shuffle}
+              disabled={!uri}
+              style={{
+                height: 40,
+                width: 40,
+                borderRadius: radius.sm,
+                borderWidth: 1,
+                borderColor: t.line,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons name="shuffle" size={18} color={uri ? t.muted : t.faint} />
+            </A11yPressable>
+          </View>
+
+          <View style={{ height: 3, borderRadius: 2, backgroundColor: t.line }}>
+            <View
+              style={{
+                height: 3,
+                borderRadius: 2,
+                backgroundColor: t.accent,
+                width: `${Math.min(100, (startSec / Math.max(1, previewSeconds)) * 100)}%`,
+              }}
+            />
+          </View>
+
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+            <Text style={{ color: t.faint, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 1.2 }}>
+              START
+            </Text>
+            <Chip label="−5s" onPress={() => playFrom(startSec - 5)} />
+            <Chip label="+5s" onPress={() => playFrom(startSec + 5)} />
+            <View style={{ flex: 1 }} />
+            <Chip label={`${lengthSec}s WINDOW`} onPress={cycleLength} />
           </View>
         </View>
 
         <View style={{ marginTop: spacing.lg }}>
+          <A11yPressable
+            label={watch ? 'Hide the video' : 'Watch the video for this track'}
+            onPress={() => (watch ? setWatch(false) : void openVideo())}
+            style={{
+              height: 44,
+              borderRadius: radius.md,
+              borderWidth: 1,
+              borderColor: t.line,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Text style={{ color: t.muted, fontSize: 11, fontWeight: '700', letterSpacing: 1.2 }}>
+              {videoBusy ? 'FINDING THE VIDEO…' : watch ? 'HIDE VIDEO' : 'WATCH VIDEO'}
+            </Text>
+          </A11yPressable>
+
+          {watch && videoId ? (
+            <View
+              style={{
+                marginTop: spacing.sm,
+                borderRadius: radius.md,
+                overflow: 'hidden',
+                borderWidth: 1,
+                borderColor: t.line,
+              }}
+            >
+              <YouTubePlayer
+                videoId={videoId}
+                onStatus={(next) => {
+                  if (next.error) setVideoError(next.error);
+                  if (!next.error && next.ready) setVideoError(null);
+                }}
+                style={{ width: '100%', height: 210, backgroundColor: '#000' }}
+              />
+              {videoError ? (
+                <Text style={{ color: t.again, fontSize: 11, padding: spacing.sm }}>
+                  YouTube refused this embed (code {videoError}). Paste another link below.
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+
+          {videoId && !watch ? (
+            <A11yPressable
+              label="Open this track on YouTube"
+              onPress={() => Linking.openURL(`https://www.youtube.com/watch?v=${videoId}`)}
+              style={{ marginTop: spacing.sm, height: 40, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Text style={{ color: t.accent, fontWeight: '700', fontSize: 12, letterSpacing: 1 }}>
+                OPEN ON YOUTUBE →
+              </Text>
+            </A11yPressable>
+          ) : null}
+        </View>
+
+        <View style={{ marginTop: spacing.lg }}>
           <Text style={{ color: t.faint, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 1.4 }}>
-            WRONG AUDIO?
+            WRONG VIDEO?
           </Text>
           <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm }}>
             <TextInput
@@ -240,21 +431,9 @@ export default function TrackScreen() {
             </A11yPressable>
           </View>
           <Text style={{ color: linkError ? t.again : t.faint, fontSize: 11, marginTop: 6 }}>
-            {linkError ?? 'Paste a link or a video id — it is saved for this track, forever.'}
+            {linkError ?? 'It fixes the video, not the preview — the preview comes from Deezer.'}
           </Text>
         </View>
-
-        {youtubeId ? (
-          <A11yPressable
-            label="Open this track on YouTube"
-            onPress={() => Linking.openURL(`https://www.youtube.com/watch?v=${youtubeId}`)}
-            style={{ marginTop: spacing.md, height: 48, alignItems: 'center', justifyContent: 'center' }}
-          >
-            <Text style={{ color: t.accent, fontWeight: '700', fontSize: 13, letterSpacing: 1 }}>
-              OPEN ON YOUTUBE →
-            </Text>
-          </A11yPressable>
-        ) : null}
 
         {track?.unavailable ? (
           <Text style={{ color: t.again, fontSize: 12, marginTop: spacing.md }}>
@@ -263,6 +442,27 @@ export default function TrackScreen() {
         ) : null}
       </ScrollView>
     </View>
+  );
+}
+
+function Chip({ label, onPress }: { label: string; onPress: () => void }) {
+  const t = useTokens();
+  return (
+    <A11yPressable
+      label={label}
+      onPress={onPress}
+      style={{
+        paddingVertical: 6,
+        paddingHorizontal: spacing.sm,
+        borderRadius: radius.sm,
+        borderWidth: 1,
+        borderColor: t.line,
+      }}
+    >
+      <Text style={{ color: t.muted, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 1 }}>
+        {label}
+      </Text>
+    </A11yPressable>
   );
 }
 
@@ -285,4 +485,9 @@ function Row({ label, value }: { label: string; value: string }) {
       <Text style={{ color: t.ink, fontSize: 13, fontFamily: 'Menlo' }}>{value}</Text>
     </View>
   );
+}
+
+function clock(seconds: number): string {
+  const value = Math.max(0, Math.round(seconds));
+  return `${Math.floor(value / 60)}:${String(value % 60).padStart(2, '0')}`;
 }

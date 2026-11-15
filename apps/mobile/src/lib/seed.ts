@@ -1,4 +1,4 @@
-import { trackCount, upsertTracks } from './db';
+import { dropDemoLibrary, trackCount, upsertTracks } from './db';
 
 // Fictional library: enough spread (genres/eras/lengths) to make FSRS pacing
 // visible without touching the network.
@@ -54,7 +54,10 @@ const DURATIONS = [
 ];
 
 export function ensureDemoLibrary(): boolean {
-  if (trackCount() > 0) return false;
+  if (trackCount() > 0) {
+    dropDemoLibrary();
+    return false;
+  }
   upsertTracks(
     DEMO_TRACKS.map(([title, artist], i) => ({
       trackId: `demo-${i.toString().padStart(3, '0')}`,

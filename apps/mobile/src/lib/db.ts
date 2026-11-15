@@ -52,6 +52,13 @@ CREATE TABLE IF NOT EXISTS audio_matches (
   resolved_at INTEGER NOT NULL,
   source TEXT NOT NULL DEFAULT 'auto'
 );
+CREATE TABLE IF NOT EXISTS previews (
+  track_id TEXT PRIMARY KEY,
+  preview_url TEXT NOT NULL,
+  duration_s INTEGER NOT NULL DEFAULT 0,
+  provider TEXT NOT NULL DEFAULT 'deezer',
+  resolved_at INTEGER NOT NULL
+);
 `;
 
 // Installs before the provenance columns have empty source/unavailable_at;
@@ -185,6 +192,26 @@ export function upsertTracks(
   ensureCards(getSegmentStrategy());
   setSetting('lastSyncAt', new Date().toISOString());
   return tracks.length;
+}
+
+// The demo set exists so a fresh install opens to a working deck. Once real
+// Spotify saves exist it is noise — the fake rows and their cards go, and the
+// review log goes with them so counts stay honest.
+export function dropDemoLibrary(): number {
+  const real = db().getFirstSync<{ n: number }>(
+    `SELECT count(*) AS n FROM tracks WHERE source = 'spotify'`,
+  );
+  if (!real || real.n === 0) return 0;
+  db().runSync(
+    `DELETE FROM fsrs_cards WHERE track_id IN (SELECT track_id FROM tracks WHERE source = 'demo')`,
+  );
+  db().runSync(
+    `DELETE FROM audio_matches WHERE track_id IN (SELECT track_id FROM tracks WHERE source = 'demo')`,
+  );
+  db().runSync(
+    `DELETE FROM review_log WHERE track_id IN (SELECT track_id FROM tracks WHERE source = 'demo')`,
+  );
+  return db().runSync(`DELETE FROM tracks WHERE source = 'demo'`).changes;
 }
 
 // Sync reconciliation: rows below are spotify-sourced only; vanished ids get
@@ -375,6 +402,38 @@ export interface AudioMatchRow {
   youtube_id: string;
   confidence: number;
   flagged: number;
+}
+
+export interface PreviewRow {
+  track_id: string;
+  preview_url: string;
+  duration_s: number;
+  provider: string;
+  resolved_at: number;
+}
+
+// A preview is a URL plus its length; it is cached like the YouTube match so a
+// resolved track never re-queries Deezer during a study session.
+export function getPreview(trackId: string): PreviewRow | null {
+  return (
+    db().getFirstSync<PreviewRow>(
+      'SELECT track_id, preview_url, duration_s, provider, resolved_at FROM previews WHERE track_id = ?',
+      [trackId],
+    ) ?? null
+  );
+}
+
+export function setPreview(
+  trackId: string,
+  previewUrl: string,
+  durationSec: number,
+  provider = 'deezer',
+): void {
+  db().runSync(
+    `INSERT OR REPLACE INTO previews (track_id, preview_url, duration_s, provider, resolved_at)
+     VALUES (?, ?, ?, ?, ?)`,
+    [trackId, previewUrl, Math.max(0, Math.floor(durationSec)), provider, Date.now()],
+  );
 }
 
 export function getAudioMatch(trackId: string): AudioMatchRow | null {

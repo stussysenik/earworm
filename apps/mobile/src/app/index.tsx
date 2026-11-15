@@ -191,7 +191,7 @@ export default function DeckScreen() {
               borderTopColor: t.line,
             }}
           >
-            <TrackArtwork title={item.title} size={48} />
+            <TrackArtwork title={item.title} artworkUrl={item.artwork_url} size={48} />
             <View style={{ flex: 1 }}>
               <Text
                 numberOfLines={1}
