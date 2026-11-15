@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<!-- EARWORM — full application IA mock. Throwaway, not imported by anything.
+     Real state flows, real tokens (packages/ui/src/tokens.ts). Production = no. -->
+<html lang="en" data-theme="sleeve">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Earworm — Full App IA</title>
+<style>
+  :root[data-theme="stage"]{
+    --bg:#1B1916; --panel:#23201B; --panel2:#2A2721; --line:#332F27;
+    --ink:#EDE9DD; --muted:#A39E90; --faint:#6E6960; --accent:#5EC8E5; --on:#10161A;
+    --again:#E77A8B; --hard:#D9B256; --good:#7FBF97; --easy:#7FA8D9;
+    --chrome-bg:#141312; --chrome-panel:#1d1c19; --chrome-panel2:#232019; --chrome-line:#292722;
+    --chrome-text:#d8d4c8; --chrome-ink:#ece9dc; --chrome-muted:#a8a498; --chrome-faint:#6e6b5f;
+    --chrome-accent:#8fd4ea; --chrome-arrow:#3a3d3f; --chrome-marker:#4a4d4f; --chrome-shimmer:#3b382f;
+    --chrome-routeline:#16150f;
+  }
+  :root[data-theme="sleeve"]{
+    --bg:#F8F4EA; --panel:#FFFDF6; --panel2:#EFEBDD; --line:#E3DECF;
+    --ink:#26221B; --muted:#57534A; --faint:#8A857A; --accent:#0078BF; --on:#FFFFFF;
+    --again:#A63A52; --hard:#7A5A10; --good:#3E6B4F; --easy:#274060;
+    --chrome-bg:#E9E5D9; --chrome-panel:#F3EFE4; --chrome-panel2:#EAE6D8; --chrome-line:#D9D3C2;
+    --chrome-text:#3A362D; --chrome-ink:#26221B; --chrome-muted:#57534A; --chrome-faint:#8A857A;
+    --chrome-accent:#0078BF; --chrome-arrow:#C9C3B3; --chrome-marker:#B9B3A3; --chrome-shimmer:#DCD6C6;
+    --chrome-routeline:#E3DFD0;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--chrome-bg)}
+  body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;color:var(--chrome-text);min-width:1500px}
+
+  /* ── desktop chrome ─────────────────────────────── */
+  header{height:46px;display:flex;align-items:center;gap:18px;padding:0 22px;border-bottom:1px solid var(--chrome-line);font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:11px;letter-spacing:.08em;color:var(--chrome-muted)}
+  header b{color:var(--chrome-ink);font-weight:700}
+  header .sep{flex:1}
+  .themetoggle{display:flex;border:1px solid var(--chrome-panel2);border-radius:8px;overflow:hidden}
+  .themetoggle button{appearance:none;border:0;background:transparent;color:var(--chrome-muted);font:inherit;padding:6px 14px;cursor:pointer}
+  .themetoggle button.on{background:var(--chrome-panel2);color:var(--chrome-ink)}
+  main{display:flex;gap:18px;padding:14px 18px;align-items:flex-start}
+
+  /* ── IA map column ─────────────────────────────── */
+  .map{width:640px;display:flex;flex-direction:column;gap:12px}
+  .panel{background:var(--chrome-panel);border:1px solid var(--chrome-line);border-radius:16px;padding:14px}
+  .panel h2{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:10px;letter-spacing:.18em;color:var(--chrome-faint);font-weight:600;margin-bottom:10px}
+  .mapintro{font-size:13px;color:var(--chrome-text);line-height:1.55}
+  .mapintro b{color:var(--chrome-ink);font-weight:600}
+
+  .flow{position:relative;background:var(--chrome-panel);border:1px solid var(--chrome-line);border-radius:16px;height:356px}
+  .flow .lane{position:absolute;left:14px;font-family:ui-monospace,Menlo,monospace;font-size:9px;letter-spacing:.16em;color:var(--chrome-faint);top:8px}
+  .node{position:absolute;background:var(--chrome-panel2);border:1px solid var(--chrome-line);border-radius:11px;padding:7px 10px;font-size:11px;font-weight:650;color:var(--chrome-text);letter-spacing:.02em}
+  .node small{display:block;font-weight:400;font-size:8.5px;color:var(--chrome-faint);font-family:ui-monospace,Menlo,monospace;letter-spacing:.1em;margin-top:2px}
+  .node.tab{border-style:solid}
+  .node.proposed{border-style:dashed;border-color:var(--chrome-line);color:var(--chrome-accent)}
+  .node.proposed small{color:var(--chrome-muted)}
+  .node.act{border-color:var(--chrome-line);color:var(--chrome-accent)}
+  .flow svg{position:absolute;inset:0}
+
+  .legend{display:flex;gap:14px;font-size:10.5px;color:var(--chrome-muted);padding:2px 4px}
+  .legend span b{display:inline-block;width:10px;height:10px;border-radius:3px;border:1px solid var(--chrome-faint);margin-right:5px;vertical-align:-1px}
+  .legend .prop b{border-style:dashed;border-color:var(--chrome-line)}
+  .legend .ship b{border-style:solid;background:var(--chrome-panel2)}
+
+  /* states strip */
+  .states{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .statecard{background:var(--chrome-panel);border:1px solid var(--chrome-line);border-radius:14px;padding:9px;display:flex;flex-direction:column;gap:7px}
+  .statecard h3{font-family:ui-monospace,Menlo,monospace;font-size:8px;letter-spacing:.16em;color:#6e6b5f;font-weight:500}
+  .mini{background:var(--panel);border:1px solid var(--line);border-radius:9px;height:92px;padding:7px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}
+  .mini .r{width:56%;height:8px;border-radius:4px;background:var(--panel2)}
+  .mini .r.short{width:34%}
+  .shimmer{background:linear-gradient(100deg,var(--panel2) 20%,var(--chrome-shimmer) 40%,var(--panel2) 60%);background-size:220% 100%;animation:sh 1.6s infinite linear}
+  @keyframes sh{from{background-position:0 0}to{background-position:-220% 0}}
+  .ringmini{width:38px;height:38px;border-radius:50%;border:3px solid var(--line);display:flex;align-items:center;justify-content:center;font-family:Menlo,monospace;font-size:9px;color:var(--good)}
+
+  /* notes */
+  .notes li{display:flex;gap:10px;font-size:11.5px;color:var(--chrome-muted);line-height:1.45;padding:4px 0;border-top:1px solid var(--chrome-line)}
+  .notes li:first-child{border-top:0}
+  .notes .k{font-family:ui-monospace,Menlo,monospace;color:var(--chrome-accent);font-size:9px;letter-spacing:.1em;min-width:34px;padding-top:2px}
+
+  /* ── phone ─────────────────────────────── */
+  .phonecol{display:flex;flex-direction:row;align-items:flex-start;gap:16px}
+  .phone{width:390px;height:844px;border-radius:56px;background:#000;padding:12px;box-shadow:0 40px 90px rgba(0,0,0,.6), inset 0 0 0 2px #2a2a2c}
+  .screen{position:relative;width:100%;height:100%;border-radius:44px;background:var(--bg);color:var(--ink);overflow:hidden}
+  .notch{position:absolute;top:12px;left:50%;transform:translateX(-50%);width:120px;height:30px;background:#000;border-radius:20px;z-index:40}
+  .statusbar{position:absolute;top:0;left:0;right:0;height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 26px;font-size:13px;font-weight:700;z-index:30}
+  .statusbar .dots{letter-spacing:2px;color:var(--ink)}
+
+  .page{position:absolute;inset:48px 0 0 0;display:none;flex-direction:column;overflow:hidden}
+  .page.on{display:flex}
+  .scroll{flex:1;overflow-y:auto;padding:0 18px 16px;scrollbar-width:none}
+  .scroll::-webkit-scrollbar{display:none}
+
+  .large-title{font-size:30px;font-weight:800;letter-spacing:-.01em;padding:14px 18px 8px}
+  .lede{font-size:12px;color:var(--muted);padding:0 18px 10px;letter-spacing:.01em}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .mono{font-family:ui-monospace,"SF Mono",Menlo,monospace}
+  .chapter{font-family:ui-monospace,Menlo,monospace;font-size:10px;letter-spacing:.16em;color:var(--faint);margin:14px 2px 7px}
+  .pill{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:20px;padding:3px 10px;font-size:10px;font-family:ui-monospace,Menlo,monospace;letter-spacing:.08em;color:var(--muted)}
+  .pill.on{border-color:var(--accent);color:var(--accent)}
+
+  .dueRing{display:flex;align-items:center;gap:16px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:4px}
+  .ringbox{position:relative;width:96px;height:96px;flex:0 0 96px}
+  .ringbox svg{transform:rotate(-90deg)}
+  .ringbox .num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .ringbox .num b{font-size:27px;font-weight:800}
+  .ringbox .num span{font-size:7.5px;font-family:ui-monospace,Menlo,monospace;letter-spacing:.2em;color:var(--faint)}
+
+  .btn{display:flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;padding:14px;font-size:15px;font-weight:700;border:0;cursor:pointer;width:100%;letter-spacing:.01em}
+  .btn.pri{background:var(--accent);color:var(--on)}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink);font-weight:600}
+  .btn.sm{padding:11px;font-size:13px}
+  .btn:active{transform:scale(.97)}
+
+  .rows .row{display:flex;align-items:center;gap:10px;padding:9px 2px;border-top:1px solid var(--line)}
+  .rows .row:first-child{border-top:0}
+  .tile{width:44px;height:44px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;color:rgba(255,255,255,.92)}
+  .rowmeta{flex:1;min-width:0}
+  .rowmeta b{display:block;font-size:13px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rowmeta span{font-size:10px;color:var(--faint);font-family:ui-monospace,Menlo,monospace}
+
+  .wave{display:flex;align-items:center;gap:3px;height:64px;padding:0 4px}
+  .wave i{flex:1;border-radius:2px;background:var(--panel2)}
+  .wave i.played{background:var(--accent)}
+
+  .tabbar{position:absolute;bottom:0;left:0;right:0;height:78px;background:var(--panel);border-top:1px solid var(--line);display:flex;padding:10px 8px 20px;z-index:25}
+  .tabbar button{flex:1;background:none;border:0;color:var(--faint);display:flex;flex-direction:column;align-items:center;gap:3px;font-size:9.5px;letter-spacing:.04em;cursor:pointer;padding-top:2px}
+  .tabbar button.on{color:var(--accent)}
+  .tabbar svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+  .tracklist .row{border-top:1px solid var(--line)}
+  .empty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--faint);text-align:center;padding:30px}
+
+  .inspector{width:400px}
+  .inspector h2{font-family:ui-monospace,Menlo,monospace;font-size:10px;letter-spacing:.18em;color:var(--chrome-faint);margin-bottom:8px}
+  .inspector .routeline{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--chrome-accent);background:var(--chrome-routeline);border:1px solid var(--chrome-line);border-radius:9px;padding:8px 10px;margin-bottom:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .inspector ol{list-style:none}
+  .inspector li{display:flex;gap:9px;padding:7px 0;border-top:1px solid var(--chrome-line);font-size:11.5px;line-height:1.4;color:var(--chrome-text)}
+  .inspector li:first-child{border-top:0}
+  .inspector li b{color:var(--chrome-ink);font-weight:600}
+  .inspector li .n{font-family:ui-monospace,Menlo,monospace;font-size:8.5px;color:var(--chrome-faint);padding-top:2px;min-width:16px}
+  .inspector .notes{margin-top:10px;padding:10px;border:1px dashed var(--chrome-line);border-radius:12px;font-size:11px;color:var(--chrome-muted);line-height:1.5}
+  .inspector .notes b{color:var(--chrome-accent)}
+
+  .toast{position:absolute;left:18px;right:18px;bottom:94px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);font-size:12px;border-radius:12px;padding:10px 12px;z-index:50;opacity:0;transform:translateY(8px);transition:.18s;pointer-events:none}
+  .toast.show{opacity:1;transform:none}
+</style>
+</head>
+<body>
+
+<header>
+  <b>EARWORM</b><span>· FULL APPLICATION IA — MOCK 2026-11-16</span><span>·</span>
+  <span>STATIC PROOF LAYER, NOT THE APP</span><span>·</span><span>&larr;&rarr; CYCLE SCREENS</span>
+  <span class="sep"></span>
+  <span>THEME</span>
+  <span class="themetoggle">
+    <button data-settheme="sleeve" class="on">SLEEVE</button>
+    <button data-settheme="stage">STAGE</button>
+  </span>
+</header>
+
+<main>
+  <!-- ════════════ IA MAP ════════════ -->
+  <section class="map">
+    <p class="mapintro">
+      One loop owns the app: <b>TODAY → REVIEW → TODAY</b>. Everything else feeds the loop —
+      <b>DECKS</b> aim it (filters + order), <b>LIBRARY</b> explores it (song → artist/album),
+      <b>STATS</b> tunes it (retention per decade/genre, weakest songs). Login is a one-time gate,
+      not a tab. Screens with dashed borders are the proposed trainer surfaces (Slice 2–4); the rest already exist.
+    </p>
+
+    <div class="flow" id="flowmap">
+      <span class="lane">NAVIGATION FLOW — TAP NODES TO JUMP</span>
+      <svg viewBox="0 0 640 300" preserveAspectRatio="none" style="width:100%;height:100%">
+        <!-- arrows -->
+        <g fill="none" stroke="var(--chrome-arrow)" stroke-width="1.6" marker-end="url(#arr)">
+          <path d="M301 112 L301 158" />
+          <path d="M152 152 C 180 168, 204 172, 232 176" />
+          <path d="M301 196 L301 236" />
+          <path d="M126 115 C 126 172, 176 177, 232 177" />
+          <path d="M232 93 L180 93" />
+          <path d="M462 93 L370 93" />
+          <path d="M301 62 L301 74" />
+          <path d="M520 112 L520 158" />
+          <path d="M520 196 L520 236" />
+        </g>
+        <marker id="arr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto">
+          <path d="M0,0 L8,4 L0,8 z" fill="var(--chrome-marker)" />
+        </marker>
+      </svg>
+      <div class="node tab"     data-go="today" style="left:232px;top:74px">TODAY<small>/ · DUE LOOP</small></div>
+      <div class="node tab"     data-go="decks" style="left:72px;top:74px">DECKS<small>/decks · PROPOSED</small></div>
+      <div class="node tab"     data-go="library" style="left:462px;top:74px">LIBRARY<small>/library</small></div>
+      <div class="node tab"     data-go="stats" style="left:232px;top:18px">STATS<small>/stats · PROPOSED</small></div>
+      <div class="node act"     data-go="review-listen" style="left:232px;top:158px">REVIEW — LISTEN<small>/review · FSRS DUE CARD</small></div>
+      <div class="node act proposed" data-go="review-lyrics-listen" style="left:24px;top:124px;width:128px">LYRICS PROMPT<small>LINE FROM LRCLIB</small></div>
+      <div class="node act"     data-go="review-reveal" style="left:232px;top:236px">REVEAL + GRADE<small>HOLD-TO-REVEAL → ANSWER</small></div>
+      <div class="node"         data-go="track" style="left:462px;top:158px">TRACK<small>/track/[id]</small></div>
+      <div class="node"         data-go="artist" style="left:462px;top:236px">ARTIST · ALBUM<small>/artist?id= · /album?id=</small></div>
+      <div class="node"         data-go="login" style="left:24px;top:226px">LOGIN<small>/login · GATE</small></div>
+      <div class="node"         data-go="settings" style="left:72px;top:236px;width:120px">SETTINGS · STREAK<small>/settings · /streak</small></div>
+    </div>
+
+    <div class="legend">
+      <span class="ship"><b></b>EXISTS TODAY</span>
+      <span class="prop"><b></b>PROPOSED (DECKS, BUILDER, STATS)</span>
+      <span><b></b>ARROW = PRIMARY AFFORDANCE</span>
+    </div>
+
+    <div class="panel">
+      <h2>STATE PRIMITIVES (IXDF — WHAT THE UI MUST EXPRESS)</h2>
+      <div class="states">
+        <div class="statecard"><h3>EMPTY QUEUE</h3>
+          <div class="mini"><div class="ringmini">0</div><div class="r short"></div><div class="r short" style="opacity:.5"></div></div>
+          <p style="font-size:10px;color:var(--chrome-muted);line-height:1.4">All caught up. The CTA disappears — the deck returns tomorrow.</p>
+        </div>
+        <div class="statecard"><h3>LYRICS MISS</h3>
+          <div class="mini"><div class="r"></div><div style="font-size:11px;color:#c99">Not in LRCLIB</div></div>
+          <p style="font-size:10px;color:var(--chrome-muted);line-height:1.4">Reveal still shows cover + credits; lyrics slot says so, never blank.</p>
+        </div>
+        <div class="statecard"><h3>LOADING</h3>
+          <div class="mini" style="align-items:stretch;gap:8px"><div class="r shimmer" style="height:10px"></div><div class="r shimmer" style="height:10px;animation-delay:.2s"></div><div class="r shimmer" style="height:10px;animation-delay:.4s;width:60%"></div></div>
+          <p style="font-size:10px;color:var(--chrome-muted);line-height:1.4">Rows pulse, never spinners-in-a-void; tab stays re-pressable.</p>
+        </div>
+        <div class="statecard"><h3>OFFLINE</h3>
+          <div class="mini"><div style="font-size:10px;color:#d9b256;font-family:Menlo,monospace;letter-spacing:.1em">OFFLINE</div><div class="r short"></div></div>
+          <p style="font-size:10px;color:var(--chrome-muted);line-height:1.4">Cached previews + lyrics keep working; sync row greys out, never lies.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel notes">
+      <h2 style="font-family:ui-monospace,Menlo,monospace;font-size:10px;letter-spacing:.18em;color:var(--chrome-faint);margin-bottom:8px">WHY THIS SHAPE</h2>
+      <ul>
+        <li><span class="k">LOOP</span>The review loop is the product; every screen is an input to it or a readout from it. No screen competes with it.</li>
+        <li><span class="k">ORDER</span>Order modes (DUE / RANDOM / HARDEST / NEWEST) live on the card itself — one tap to change, no settings roundtrip.</li>
+        <li><span class="k">REPEAT</span>Random never plays the same song twice in a row — an interleave guarantee on the queue, not a UI toggle.</li>
+        <li><span class="k">REVEAL</span>Reveal is the payoff: cover + album + year + lyrics + FSRS numbers, one press. Grade immediately below.</li>
+        <li><span class="k">LYRICS</span>Same card, different prompt — a LRCLIB line instead of silence. One fsrs_cards row, two ways to ask.</li>
+        <li><span class="k">DECK</span>A deck = a saved filter over the library (genre / decade / artist) + order mode. Creation is one sheet, zero typing.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ════════════ PHONE ════════════ -->
+  <section class="phonecol">
+    <div class="phone">
+      <div class="screen" id="app">
+        <div class="notch"></div>
+        <div class="statusbar"><span>9:41</span><span class="dots">●●● ▪▪</span></div>
+
+        <!-- ── LOGIN ── -->
+        <div class="page" data-page="login">
+          <div class="empty" style="justify-content:center;gap:0">
+            <div style="font-size:44px;font-weight:800;letter-spacing:.28em;color:var(--ink);margin-bottom:2px">ER</div>
+            <div style="font-family:ui-monospace,Menlo,monospace;font-size:10px;letter-spacing:.35em;color:var(--faint);margin-bottom:26px">EARWORM</div>
+            <div style="font-size:19px;font-weight:800;line-height:1.3;color:var(--ink);margin-bottom:6px">Know every song<br/>you saved.</div>
+            <p style="font-size:12.5px;color:var(--muted);line-height:1.5;margin-bottom:30px">Listen for 10 seconds, name it from memory,<br/>and let spaced repetition do the rest.</p>
+            <button class="btn pri" data-go="today" style="max-width:280px">Continue with Spotify</button>
+            <p style="font-size:9px;color:var(--faint);font-family:ui-monospace,Menlo,monospace;letter-spacing:.12em;margin-top:18px">PRIVATE BETA · LIBRARY STAYS ON THIS PHONE</p>
+          </div>
+        </div>
+
+        <!-- ── TODAY ── -->
+        <div class="page on" data-page="today">
+          <div class="scroll">
+            <div class="large-title">Today</div>
+            <div class="lede">SUN 16 NOV · 2,028 TRACKS · 14-DAY STREAK</div>
+
+            <div class="dueRing">
+              <div class="ringbox">
+                <svg viewBox="0 0 96 96" width="96" height="96">
+                  <circle cx="48" cy="48" r="40" stroke="var(--line)" stroke-width="7" fill="none"/>
+                  <circle cx="48" cy="48" r="40" stroke="var(--accent)" stroke-width="7" fill="none"
+                          stroke-linecap="round" stroke-dasharray="251" stroke-dashoffset="90"/>
+                </svg>
+                <div class="num"><b>12</b><span>DUE</span></div>
+              </div>
+              <div style="flex:1">
+                <div style="font-size:17px;font-weight:750;letter-spacing:-.01em">Session ready</div>
+                <p style="font-size:11px;color:var(--muted);line-height:1.45;margin:2px 0 10px">12 cards · est. 4 min · two back-to-back repeats blocked</p>
+                <button class="btn pri sm" data-go="review-listen">START REVIEW</button>
+              </div>
+            </div>
+
+            <div class="chapter">IN ROTATION</div>
+            <div class="card rows" style="padding:4px 14px">
+              <button class="row" data-go="review-listen" style="width:100%;border:0;background:none;color:inherit;text-align:left;cursor:pointer">
+                <span style="font-family:Menlo;font-size:11px;color:var(--accent)">01</span>
+                <span class="rowmeta"><b>All saved</b><span>2,028 ITEMS · 12 DUE</span></span><span style="color:var(--faint)">›</span>
+              </button>
+              <button class="row" data-go="review-listen" style="width:100%;border:0;background:none;color:inherit;text-align:left;cursor:pointer">
+                <span style="font-family:Menlo;font-size:11px;color:var(--muted)">02</span>
+                <span class="rowmeta"><b>This decade</b><span>2020S · 678 ITEMS · 7 DUE</span></span><span style="color:var(--faint)">›</span>
+              </button>
+              <button class="row" data-go="review-listen" style="width:100%;border:0;background:none;color:inherit;text-align:left;cursor:pointer">
+                <span style="font-family:Menlo;font-size:11px;color:var(--hard)">03</span>
+                <span class="rowmeta"><b>Weak spots</b><span>14 ITEMS · STABILITY &lt; 7D · 5 DUE</span></span><span style="color:var(--faint)">›</span>
+              </button>
+            </div>
+
+            <div class="chapter">WEAKEST OF THE WEEK</div>
+            <div class="card rows" style="padding:4px 14px">
+              <button class="row" data-go="track" style="width:100%;border:0;background:none;color:inherit;text-align:left;cursor:pointer">
+                <div class="tile" style="background:linear-gradient(140deg,#3a2d5e,#141018)">DN</div>
+                <span class="rowmeta"><b>deaf note</b><span>KEN CARSON · S 4.2D · D 6.4</span></span>
+              </button>
+              <button class="row" data-go="track" style="width:100%;border:0;background:none;color:inherit;text-align:left;cursor:pointer">
+                <div class="tile" style="background:linear-gradient(140deg,#1d3b4f,#0d141a)">MT</div>
+                <span class="rowmeta"><b>MIDNIGHT TRIP</b><span>PLAYBOI CARTI · S 5.1D · D 6.0</span></span>
+              </button>
+              <button class="row" data-go="track" style="width:100%;border:0;background:none;color:inherit;text-align:left;cursor:pointer">
+                <div class="tile" style="background:linear-gradient(140deg,#3e4a1d,#191d0d)">SV</div>
+                <span class="rowmeta"><b>Sunflower</b><span>POST MALONE · S 6.0D · D 5.4</span></span>
+              </button>
+            </div>
+          </div>
+          <div class="tabbar" data-tabs="today"></div>
+        </div>
+
+        <!-- ── REVIEW : LISTEN ── -->
+        <div class="page" data-page="review-listen">
+          <div style="display:flex;align-items:center;padding:10px 14px 0;gap:8px">
+            <button class="back" data-go="today" aria-label="End session" style="width:36px;height:36px;border:0;background:none;color:var(--ink);cursor:pointer">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg>
+            </button>
+            <div style="flex:1;text-align:center;font-family:Menlo,monospace;font-size:10.5px;letter-spacing:.14em;color:var(--faint)">CARD <span id="cardNo">4</span> / 12</div>
+            <button id="orderChip" class="pill on" style="cursor:pointer;border:0">ORDER: RANDOM</button>
+          </div>
+          <div style="display:flex;justify-content:center;padding:6px 0 0">
+            <div class="modeSeg">
+              <button class="on" data-setmode="review-listen">SONG ID</button>
+              <button data-setmode="review-lyrics-listen">LYRICS</button>
+            </div>
+          </div>
+          <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 30px;gap:14px">
+            <div class="tile" style="width:172px;height:172px;border-radius:22px;font-size:42px;background:var(--panel2);border:1px solid var(--line);color:var(--faint)">?</div>
+            <div style="font-family:Menlo,monospace;font-size:9.5px;letter-spacing:.3em;color:var(--faint)">NAME THE SONG</div>
+            <div class="wave" id="waveform" style="width:100%"></div>
+            <div style="font-family:Menlo,monospace;font-size:11px;color:var(--muted)"><span id="tCur">0:04</span> / 0:10</div>
+          </div>
+          <div style="padding:0 20px 26px;display:flex;flex-direction:column;gap:10px">
+            <button class="btn ghost sm" id="flagBtn" style="font-weight:500;color:var(--faint);border-color:transparent;text-decoration:underline">not this song</button>
+            <button class="btn pri" data-go="review-reveal">REVEAL</button>
+          </div>
+        </div>
+
+        <!-- ── REVIEW : LYRICS MODE ── -->
+        <div class="page" data-page="review-lyrics-listen">
+          <div style="display:flex;align-items:center;padding:10px 14px 0;gap:8px">
+            <button class="back" data-go="today" aria-label="End session" style="width:36px;height:36px;border:0;background:none;color:var(--ink);cursor:pointer">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg>
+            </button>
+            <div style="flex:1;text-align:center;font-family:Menlo,monospace;font-size:10.5px;letter-spacing:.14em;color:var(--faint)">CARD <span class="cardNoEcho">4</span> / 12 · LYRICS</div>
+            <button class="orderChipTwin pill on" style="cursor:pointer;border:0">ORDER: RANDOM</button>
+          </div>
+          <div style="display:flex;justify-content:center;padding:6px 0 0">
+            <div class="modeSeg">
+              <button class="on" data-setmode="review-listen">SONG ID</button>
+              <button data-setmode="review-lyrics-listen">LYRICS</button>
+            </div>
+          </div>
+          <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 26px;gap:16px">
+            <div style="font-family:Menlo,monospace;font-size:9.5px;letter-spacing:.3em;color:var(--faint)">NAME THE SONG FROM THE LINE</div>
+            <p style="font-size:21px;line-height:1.5;font-weight:600;text-align:center;color:var(--ink);letter-spacing:-.01em">“late night, no reply —<br/>I been running it back”</p>
+            <div style="font-family:Menlo,monospace;font-size:8px;letter-spacing:.16em;color:var(--faint)">CACHED PLAIN LYRICS · LRCLIB · 0:07 LINE</div>
+            <div class="tile" style="width:64px;height:64px;border-radius:14px;font-size:17px;background:var(--panel2);border:1px solid var(--line);color:var(--faint)">?</div>
+            <div class="wave" id="waveformL" style="width:100%"></div>
+          </div>
+          <div style="padding:0 20px 26px;display:flex;flex-direction:column;gap:10px">
+            <button class="btn ghost sm" id="flagBtnL" style="font-weight:500;color:var(--faint);border-color:transparent;text-decoration:underline">not this song</button>
+            <button class="btn pri" data-go="review-reveal">REVEAL SONG</button>
+          </div>
+        </div>
+
+        <!-- ── REVIEW : REVEAL ── -->
+        <div class="page" data-page="review-reveal">
+          <div style="display:flex;align-items:center;padding:10px 14px 0;gap:8px">
+            <button class="back" data-go="review-listen" aria-label="Back to card" style="width:36px;height:36px;border:0;background:none;color:var(--ink);cursor:pointer">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg>
+            </button>
+            <div style="flex:1;text-align:center;font-family:Menlo,monospace;font-size:10.5px;letter-spacing:.14em;color:var(--faint)">FRONT → BACK</div>
+            <button id="modeEcho" class="pill on" style="cursor:pointer;border:0">SONG ID</button>
+          </div>
+          <div class="scroll">
+            <div style="display:flex;gap:16px;align-items:center;padding:10px 2px">
+              <div class="tile" style="width:132px;height:132px;border-radius:16px;font-size:34px;background:linear-gradient(150deg,#3a2d5e,#141018);flex:0 0 132px">dn</div>
+              <div style="min-width:0">
+                <div style="font-size:24px;font-weight:800;letter-spacing:-.02em;line-height:1.12">deaf note</div>
+                <div style="font-size:14.5px;color:var(--muted);margin-top:4px">Ken Carson, Playboi Carti</div>
+                <div style="font-family:Menlo,monospace;font-size:9px;letter-spacing:.16em;color:var(--faint);margin-top:6px">MORE CHAOS · 2026</div>
+              </div>
+            </div>
+
+            <div class="card" style="padding:11px 13px;margin-bottom:8px">
+              <button id="lyricsToggle" style="width:100%;border:0;background:none;color:var(--faint);display:flex;justify-content:space-between;align-items:center;font-family:Menlo,monospace;font-size:9.5px;letter-spacing:.22em;cursor:pointer">
+                <span>LYRICS + CREDITS</span><span id="lyricsChev">⌃</span>
+              </button>
+              <div id="lyricsBlock" style="padding-top:8px">
+                <p style="font-size:13px;line-height:1.75;color:var(--ink);opacity:.92">plain lyrics from LRCLIB render here — scrollable,<br/>time-synced line highlight when syncedLyrics exists.<br/>credits from Genius sit below the text.</p>
+                <div style="font-family:Menlo,monospace;font-size:9px;letter-spacing:.14em;color:var(--faint);margin-top:9px;line-height:1.9">
+                  RELEASED&nbsp;&nbsp;2026-07-03<br/>
+                  WRITTEN BY&nbsp;&nbsp;Ken Carson, Playboi Carti, skai<br/>
+                  PRODUCED BY&nbsp;&nbsp;skai<br/>
+                  <a id="geniusLink" href="#" style="color:var(--accent);text-decoration:none;letter-spacing:.2em">OPEN ON GENIUS ↗</a>
+                </div>
+              </div>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+              <div class="card" style="padding:10px"><div style="font-family:Menlo,monospace;font-size:8px;letter-spacing:.2em;color:var(--faint)">STABILITY</div><b style="font-size:20px;font-weight:800;font-variant-numeric:tabular-nums">4.2<small style="font-size:11px;color:var(--muted)">d</small></b></div>
+              <div class="card" style="padding:10px"><div style="font-family:Menlo,monospace;font-size:8px;letter-spacing:.2em;color:var(--faint)">DIFFICULTY</div><b style="font-size:20px;font-weight:800;font-variant-numeric:tabular-nums">6.4</b></div>
+              <div class="card" style="padding:10px"><div style="font-family:Menlo,monospace;font-size:8px;letter-spacing:.2em;color:var(--faint)">RELAPSES</div><b style="font-size:20px;font-weight:800;font-variant-numeric:tabular-nums">3</b></div>
+              <div class="card" style="padding:10px"><div style="font-family:Menlo,monospace;font-size:8px;letter-spacing:.2em;color:var(--faint)">NEXT DUE</div><b style="font-size:15px;font-weight:800;padding-top:3px">DEC 2</b></div>
+            </div>
+
+            <div style="text-align:center;font-family:Menlo,monospace;font-size:8px;letter-spacing:.18em;color:var(--faint);margin:2px 0 6px">INTERVAL PREVIEW · ts-fsrs v5 · R 0.9 · ILLUSTRATIVE</div>
+            <div style="display:flex;gap:8px;padding:2px 0 4px">
+              <button class="grade btn" data-grade="AGAIN" style="background:color-mix(in srgb,var(--again) 16%, transparent);color:var(--again);flex-direction:column;gap:2px"><span>AGAIN</span><small style="font-size:9px;opacity:.85;font-weight:500">10 min</small></button>
+              <button class="grade btn" data-grade="GOOD" style="background:color-mix(in srgb,var(--good) 16%, transparent);color:var(--good);flex-direction:column;gap:2px"><span>GOOD</span><small style="font-size:9px;opacity:.85;font-weight:500">≈1.2 d</small></button>
+              <button class="grade btn" data-grade="EASY" style="background:color-mix(in srgb,var(--easy) 16%, transparent);color:var(--easy);flex-direction:column;gap:2px"><span>EASY</span><small style="font-size:9px;opacity:.85;font-weight:500">≈8.4 d</small></button>
+            </div>
+            <p style="text-align:center;font-size:9px;color:var(--faint);margin:4px 0 20px">Previews at R 0.9 · re-computed on every grade</p>
+          </div>
+        </div>
+
+        <!-- ── DECKS (proposed) ── -->
+        <div class="page" data-page="decks">
+          <div class="large-title">Decks</div>
+          <div class="lede">SAVED FILTERS OVER 2,028 TRACKS · TAP TO PLAY</div>
+          <div class="scroll">
+            <div id="deckGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding-top:10px"></div>
+            <button class="btn ghost sm" data-go="deckbuilder" style="margin-top:12px;border-style:dashed;color:var(--muted)">+ NEW DECK</button>
+            <p style="font-size:9.5px;color:var(--faint);font-family:Menlo,monospace;letter-spacing:.1em;margin-top:14px;text-align:center">DECKS ARE SAVED FILTERS, NOT COPIES — LIBRARY STAYS SINGULAR</p>
+          </div>
+          <div class="tabbar" data-tabs="decks"></div>
+        </div>
+
+        <!-- ── DECK BUILDER (proposed sheet) ── -->
+        <div class="page" data-page="deckbuilder">
+          <div style="display:flex;align-items:center;padding:10px 14px 4px;gap:8px">
+            <button class="back" data-go="decks" style="width:36px;height:36px;border:0;background:none;color:var(--ink);cursor:pointer" aria-label="Close">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+            <div style="flex:1;text-align:center;font-family:Menlo,monospace;font-size:10.5px;letter-spacing:.16em;color:var(--faint)">NEW DECK</div>
+            <span style="width:36px"></span>
+          </div>
+          <div class="scroll">
+            <div class="chapter">GENRE</div>
+            <div class="chiprow" id="genreChips"></div>
+
+            <div class="chapter">DECADE</div>
+            <div class="chiprow" id="decadeChips"></div>
+
+            <div class="chapter">ORDER</div>
+            <div id="orderSeg" style="display:flex;background:var(--panel2);border-radius:12px;padding:4px;gap:2px"></div>
+
+            <div class="chapter">DEFAULT MODE</div>
+            <div id="modeChips" style="display:flex;gap:8px"></div>
+            <div class="card" style="display:flex;align-items:center;gap:12px;margin-top:16px;padding:12px">
+              <div style="flex:1"><b style="font-size:12.5px">No back-to-back repeats</b><div style="font-size:10.5px;color:var(--faint);margin-top:1px">Interleaves the queue so the same song never plays twice in a row</div></div>
+              <button id="repeatToggle" role="switch" aria-checked="true" style="width:46px;height:28px;border-radius:16px;border:0;background:var(--accent);position:relative;cursor:pointer;transition:.15s;flex:0 0 46px"><i style="position:absolute;top:3px;left:22px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.15s"></i></button>
+            </div>
+
+            <div style="font-family:Menlo,monospace;font-size:11px;color:var(--muted);margin:16px 2px 8px;display:flex;justify-content:space-between">
+              <span id="estCount">EST. 412 TRACKS</span>
+              <span id="estOrder">ORDER · RANDOM</span>
+            </div>
+            <button class="btn pri" id="createDeckBtn">CREATE DECK</button>
+          </div>
+        </div>
+
+        <!-- ── LIBRARY ── -->
+        <div class="page" data-page="library">
+          <div style="padding:14px 18px 0">
+            <div style="display:flex;align-items:center;gap:9px;background:var(--panel2);border-radius:12px;height:40px;padding:0 12px">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="var(--faint)" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-3.8-3.8"/></svg>
+              <input id="libraryQuery" value="deaf" aria-label="Search library" spellcheck="false" autocomplete="off" style="flex:1;border:0;background:transparent;color:var(--ink);font-size:15px;outline:none;min-width:0"/>
+              <span id="matchCount" style="font-family:Menlo,monospace;font-size:10px;color:var(--faint)">2 MATCHES</span>
+            </div>
+            <div id="libSeg" style="display:flex;background:var(--panel2);border-radius:12px;padding:4px;gap:2px;margin-top:10px"></div>
+          </div>
+
+          <div class="scroll" style="padding-top:6px;position:relative">
+            <!-- songs pane -->
+            <div data-pane="songs">
+              <div class="rows" style="padding:4px 2px">
+                <button class="row" data-go="track" style="width:100%;border:0;background:none;color:inherit;text-align:left;cursor:pointer;padding-left:0;padding-right:26px">
+                  <div class="tile" style="background:linear-gradient(140deg,#3a2d5e,#141018)">DN</div>
+                  <span class="rowmeta"><b>deaf note</b><span>KEN CARSON · MORE CHAOS · 2026</span></span>
+                  <span style="font-family:Menlo,monospace;font-size:10px;color:var(--faint)">1:48</span>
+                </button>
+                <button class="row" data-go="track" style="width:100%;border:0;background:none;color:inherit;text-align:left;cursor:pointer;padding-left:0;padding-right:26px">
+                  <div class="tile" style="background:linear-gradient(140deg,#233047,#0e131c)">HD</div>
+                  <span class="rowmeta"><b>heart beat</b><span>KEN CARSON · MORE CHAOS · 2026</span></span>
+                  <span style="font-family:Menlo,monospace;font-size:10px;color:var(--faint)">2:31</span>
+                </button>
+              </div>
+            </div>
+            <!-- artists pane -->
+            <div data-pane="artists" style="display:none;grid-template-columns:1fr 1fr;gap:12px;padding-top:8px">
+              <button class="artisttile" data-go="artist"><span class="tile" style="width:100%;height:150px;border-radius:12px;font-size:30px;background:linear-gradient(150deg,#4a3a66,#181022)">KC</span><span class="aname">Ken Carson</span><span class="acount">14 SAVED</span></button>
+              <button class="artisttile" data-go="artist"><span class="tile" style="width:100%;height:150px;border-radius:12px;font-size:30px;background:linear-gradient(150deg,#2d4a55,#101b21)">SB</span><span class="aname">Skai &amp; board</span><span class="acount">9 SAVED</span></button>
+            </div>
+            <!-- albums pane -->
+            <div data-pane="albums" style="display:none;grid-template-columns:1fr 1fr 1fr;gap:10px;padding-top:8px">
+              <button class="albumtile" data-go="album"><div class="tile" style="width:100%;aspect-ratio:1;border-radius:10px;height:auto;font-size:20px;background:linear-gradient(150deg,#3a2d5e,#141018)">MC</div><span class="aname">MORE CHAOS</span><span class="acount">2026 · 12 TRACKS</span></button>
+              <button class="albumtile" data-go="album"><div class="tile" style="width:100%;aspect-ratio:1;border-radius:10px;height:auto;font-size:20px;background:linear-gradient(150deg,#40263a,#1a1016)">GN</div><span class="aname">GENITRIX</span><span class="acount">2026 · 10 TRACKS</span></button>
+              <button class="albumtile" data-go="album"><div class="tile" style="width:100%;aspect-ratio:1;border-radius:10px;height:auto;font-size:20px;background:linear-gradient(150deg,#264a35,#0f1a14)">XE</div><span class="aname">XENOS</span><span class="acount">2025 · 14 TRACKS</span></button>
+            </div>
+            <!-- z-rail -->
+            <div id="azRail" aria-hidden="false"></div>
+          </div>
+          <div class="tabbar" data-tabs="library"></div>
+        </div>
+
+        <!-- ── ARTIST (exists) ── -->
+        <div class="page" data-page="artist">
+          <div style="display:flex;align-items:center;padding:10px 14px 0;gap:8px">
+            <button class="back" data-go="library" aria-label="Back" style="width:36px;height:36px;border:0;background:none;color:var(--ink);cursor:pointer"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+            <div style="flex:1;font-family:Menlo,monospace;font-size:10.5px;letter-spacing:.14em;color:var(--faint)">ARTIST</div>
+          </div>
+          <div class="scroll">
+            <div style="display:flex;align-items:center;gap:14px;padding:10px 2px">
+              <div class="tile" style="width:88px;height:88px;border-radius:22px;font-size:24px;background:linear-gradient(150deg,#4a3a66,#181022);flex:0 0 88px">KC</div>
+              <div><div style="font-size:23px;font-weight:800;letter-spacing:-.02em">Ken Carson</div><div style="font-family:Menlo,monospace;font-size:9px;letter-spacing:.16em;color:var(--faint);margin-top:4px">14 SAVED · 3 ALBUMS</div></div>
+            </div>
+            <div class="chapter">TOP TRACKS</div>
+            <div class="card rows" style="padding:4px 14px">
+              <button class="row" data-go="track" style="width:100%;border:0;background:none;color:inherit;text-align:left;cursor:pointer"><span style="font-family:Menlo;font-size:11px;color:var(--faint)">01</span><span class="rowmeta"><b>deaf note</b><span>1:48 · 2026</span></span></button>
+              <button class="row" data-go="track" style="width:100%;border:0;background:none;color:inherit;text-align:left;cursor:pointer"><span style="font-family:Menlo;font-size:11px;color:var(--faint)">02</span><span class="rowmeta"><b>heart beat</b><span>2:31 · 2026</span></span></button>
+              <button class="row" data-go="track" style="width:100%;border:0;background:none;color:inherit;text-align:left;cursor:pointer"><span style="font-family:Menlo;font-size:11px;color:var(--faint)">03</span><span class="rowmeta"><b>CAP</b><span>1:57 · 2026</span></span></button>
+            </div>
+            <div class="chapter">ALBUMS</div>
+            <div style="display:flex;gap:10px;overflow-x:auto;padding-bottom:8px">
+              <button data-go="album" style="border:0;background:none;cursor:pointer;text-align:left"><div class="tile" style="width:130px;height:130px;border-radius:12px;font-size:22px;background:linear-gradient(150deg,#3a2d5e,#141018)">MC</div><div class="aname" style="padding:6px 2px 0">MORE CHAOS</div><div class="acount" style="padding:0 2px">2026</div></button>
+              <button data-go="album" style="border:0;background:none;cursor:pointer;text-align:left"><div class="tile" style="width:130px;height:130px;border-radius:12px;font-size:22px;background:linear-gradient(150deg,#264a35,#0f1a14)">XE</div><div class="aname" style="padding:6px 2px 0">XENOS</div><div class="acount" style="padding:0 2px">2025</div></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── ALBUM (exists) ── -->
+        <div class="page" data-page="album">
+          <div style="display:flex;align-items:center;padding:10px 14px 0;gap:8px">
+            <button class="back" data-go="library" aria-label="Back" style="width:36px;height:36px;border:0;background:none;color:var(--ink);cursor:pointer"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+            <div style="flex:1;font-family:Menlo,monospace;font-size:10.5px;letter-spacing:.14em;color:var(--faint)">ALBUM</div>
+          </div>
+          <div class="scroll">
+            <div class="tile" style="width:100%;height:236px;border-radius:18px;font-size:44px;margin:12px 0 12px;background:linear-gradient(150deg,#3a2d5e,#141018)">MC</div>
+            <div style="font-size:22px;font-weight:800;letter-spacing:-.02em">MORE CHAOS</div>
+            <div style="font-size:13px;color:var(--muted);margin-top:2px">Ken Carson · 2026 · 12 tracks</div>
+            <div class="card rows" style="padding:4px 14px;margin-top:14px">
+              <button class="row" data-go="track" style="width:100%;border:0;background:none;color:inherit;text-align:left;cursor:pointer"><span style="font-family:Menlo;font-size:12px;color:var(--faint)">01</span><span class="rowmeta"><b>deaf note</b><span>1:48</span></span></button>
+              <button class="row" data-go="track" style="width:100%;border:0;background:none;color:inherit;text-align:left;cursor:pointer"><span style="font-family:Menlo;font-size:12px;color:var(--faint)">02</span><span class="rowmeta"><b>heart beat</b><span>2:31</span></span></button>
+              <button class="row" data-go="track" style="width:100%;border:0;background:none;color:inherit;text-align:left;cursor:pointer"><span style="font-family:Menlo;font-size:12px;color:var(--faint)">03</span><span class="rowmeta"><b>CAP</b><span>1:57</span></span></button>
+              <button class="row" data-go="track" style="width:100%;border:0;background:none;color:inherit;text-align:left;cursor:pointer"><span style="font-family:Menlo;font-size:12px;color:var(--faint)">04</span><span class="rowmeta"><b>dagger</b><span>2:12</span></span></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── TRACK (exists) ── -->
+        <div class="page" data-page="track">
+          <div style="display:flex;align-items:center;padding:10px 14px 0;gap:8px">
+            <button class="back" data-go="library" aria-label="Back" style="width:36px;height:36px;border:0;background:none;color:var(--ink);cursor:pointer"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+            <div style="flex:1;font-family:Menlo,monospace;font-size:10.5px;letter-spacing:.14em;color:var(--faint)">TRACK</div>
+          </div>
+          <div class="scroll">
+            <div class="tile" style="width:150px;height:150px;border-radius:18px;font-size:32px;margin:14px auto 10px;background:linear-gradient(150deg,#3a2d5e,#141018)">dn</div>
+            <div style="text-align:center"><div style="font-size:22px;font-weight:800;letter-spacing:-.02em">deaf note</div><div style="font-size:14px;color:var(--muted);margin-top:2px">Ken Carson, Playboi Carti</div><div style="font-family:Menlo,monospace;font-size:8.5px;letter-spacing:.18em;color:var(--faint);margin-top:5px">MORE CHAOS · 2026</div></div>
+
+            <div class="card" style="display:flex;align-items:center;gap:14px;margin-top:14px;padding:13px">
+              <button id="playToggle" aria-label="Play preview" style="width:52px;height:52px;border-radius:50%;border:0;background:var(--accent);color:var(--on);cursor:pointer;display:flex;align-items:center;justify-content:center;flex:0 0 52px">
+                <svg id="playIcon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+              </button>
+              <div style="flex:1"><div style="font-size:11px;font-family:Menlo,monospace;letter-spacing:.12em;color:var(--faint)">PREVIEW · DEEZER</div><div id="previewLine" style="font-size:13.5px;font-weight:650;margin-top:2px;font-variant-numeric:tabular-nums">0:11 / 0:30</div></div>
+              <span class="pill on">30S</span>
+            </div>
+
+            <div class="card" style="padding:11px 13px;margin-top:8px">
+              <button id="trackLyricsToggle" style="width:100%;border:0;background:none;color:var(--faint);display:flex;justify-content:space-between;align-items:center;font-family:Menlo,monospace;font-size:9.5px;letter-spacing:.22em;cursor:pointer"><span>LYRICS + CREDITS</span><span id="trackLyricsChev">⌃</span></button>
+              <div id="trackLyricsBlock" style="padding-top:8px">
+                <p style="font-size:13px;line-height:1.75;color:var(--ink);opacity:.92">plain lyrics render here from LRCLIB,<br/>synced highlight when available.</p>
+                <div style="font-family:Menlo,monospace;font-size:8.5px;letter-spacing:.13em;color:var(--faint);margin-top:8px;line-height:1.9">RELEASED&nbsp;&nbsp;2026-07-03<br/>WRITTEN BY&nbsp;&nbsp;Ken Carson, Playboi Carti, skai<br/>PRODUCED BY&nbsp;&nbsp;skai</div>
+              </div>
+            </div>
+
+            <button class="btn ghost sm" style="margin-top:10px" data-toast="Opened in YouTube app">OPEN IN YOUTUBE →</button>
+            <button class="btn ghost sm" style="margin-top:8px;border-color:transparent;color:var(--muted)" data-toast="Added to tonight’s rotation">ADD TO A DECK →</button>
+          </div>
+        </div>
+
+        <!-- ── STATS (proposed) ── -->
+        <div class="page" data-page="stats">
+          <div class="large-title">Stats</div>
+          <div class="lede">30-DAY WINDOW · 112 REVIEWS · SINCE OCT 18</div>
+          <div class="scroll">
+            <div class="dueRing" style="margin-top:10px">
+              <div class="ringbox">
+                <svg viewBox="0 0 96 96" width="96" height="96">
+                  <circle cx="48" cy="48" r="40" stroke="var(--line)" stroke-width="7" fill="none"/>
+                  <circle cx="48" cy="48" r="40" stroke="var(--good)" stroke-width="7" fill="none" stroke-linecap="round" stroke-dasharray="251" stroke-dashoffset="40"/>
+                </svg>
+                <div class="num"><b>84<small style="font-size:12px">%</small></b><span>RETAINED</span></div>
+              </div>
+              <div style="flex:1"><div style="font-size:15px;font-weight:750">Well calibrated</div><p style="font-size:11px;color:var(--muted);line-height:1.45;margin-top:2px">14-day streak · 68% recall at day 7 · weakest decade 2020s</p></div>
+            </div>
+
+            <div class="chapter">COVERAGE</div>
+            <div class="card" style="padding:12px 13px">
+              <div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:17px;font-variant-numeric:tabular-nums">1,214 <span style="color:var(--faint);font-size:12px">/ 2,028</span></b><span style="font-family:Menlo,monospace;font-size:9px;letter-spacing:.15em;color:var(--faint)">60% REVIEWED</span></div>
+              <div style="height:6px;border-radius:3px;background:var(--panel2);margin-top:8px;overflow:hidden"><div style="width:60%;height:100%;background:var(--accent)"></div></div>
+            </div>
+
+            <div class="chapter">BY DECADE</div>
+            <div id="decadeBars" class="card" style="padding:12px 13px;display:flex;flex-direction:column;gap:7px"></div>
+
+            <div class="chapter">BY GENRE</div>
+            <div id="genreBars" class="card" style="padding:12px 13px;display:flex;flex-direction:column;gap:7px"></div>
+
+            <div style="font-family:Menlo,monospace;font-size:8px;letter-spacing:.16em;color:var(--faint);padding:2px 2px 0">SCHEDULER · ts-fsrs v5 · R 0.9 · FUZZ OFF · LEARNING STEPS 1M 10M</div>
+            <div class="chapter">WEAKEST 3</div>
+            <div class="card rows" style="padding:4px 14px">
+              <button class="row" data-go="track" style="width:100%;border:0;background:none;color:inherit;text-align:left;cursor:pointer"><span class="rowmeta"><b>deaf note</b><span>STABILITY 4.2D · 3 LAPSES</span></span><span style="color:var(--again);font-family:Menlo,monospace;font-size:12px">4.2</span></button>
+              <button class="row" data-go="track" style="width:100%;border:0;background:none;color:inherit;text-align:left;cursor:pointer"><span class="rowmeta"><b>MIDNIGHT TRIP</b><span>STABILITY 5.1D · 2 LAPSES</span></span><span style="color:var(--hard);font-family:Menlo,monospace;font-size:12px">5.1</span></button>
+              <button class="row" data-go="track" style="width:100%;border:0;background:none;color:inherit;text-align:left;cursor:pointer"><span class="rowmeta"><b>SUNFLOWER</b><span>STABILITY 6.0D · 2 LAPSES</span></span><span style="color:var(--hard);font-family:Menlo,monospace;font-size:12px">6.0</span></button>
+            </div>
+          </div>
+          <div class="tabbar" data-tabs="stats"></div>
+        </div>
+
+        <!-- ── SETTINGS (exists) ── -->
+        <div class="page" data-page="settings">
+          <div class="large-title">Settings</div>
+          <div class="scroll">
+            <div class="chapter">ACCOUNT</div>
+            <div class="card rows" style="padding:4px 14px">
+              <div class="row"><span style="width:10px;height:10px;border-radius:50%;background:var(--good);flex:0 0 10px"></span><span class="rowmeta"><b>Spotify</b><span>CONNECTED · 2,028 TRACKS · LAST SYNC NOV 16 · 09:12</span></span></div>
+              <button class="row" style="width:100%;border:0;background:none;color:inherit;text-align:left;cursor:pointer" data-toast="Re-sync queued · 2,028 tracks checked"><span class="rowmeta" style="color:var(--accent);font-weight:650">Re-sync library</span><span style="color:var(--faint)">›</span></button>
+            </div>
+            <div class="chapter">APPEARANCE</div>
+            <div class="card" style="display:flex;align-items:center;gap:12px;padding:12px 14px">
+              <div style="flex:1"><b style="font-size:13px">Theme</b><div style="font-size:10px;color:var(--faint);margin-top:1px">Stage (espresso) or Sleeve (paper)</div></div>
+              <div id="themeSeg" style="display:flex;background:var(--panel2);border-radius:10px;padding:3px;gap:2px;font-family:Menlo,monospace;font-size:9px;letter-spacing:.1em"></div>
+            </div>
+            <div class="chapter">DATA</div>
+            <div class="card rows" style="padding:4px 14px">
+              <button class="row" style="width:100%;border:0;background:none;color:inherit;text-align:left;cursor:pointer" data-go="streak"><span class="rowmeta"><b>Streak</b><span>16 DAYS · BEST 23</span></span><span style="color:var(--faint)">›</span></button>
+              <button class="row" style="width:100%;border:0;background:none;color:inherit;text-align:left;cursor:pointer" data-toast="Demo library removed · real rows untouched"><span class="rowmeta" style="color:var(--again);font-weight:650">Drop demo library</span></button>
+              <div class="row"><span class="rowmeta"><b>On device only</b><span>LISTENING DATA NEVER LEAVES THIS PHONE</span></span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── STREAK (exists) ── -->
+        <div class="page" data-page="streak">
+          <div style="display:flex;align-items:center;padding:10px 14px 0;gap:8px">
+            <button class="back" data-go="settings" aria-label="Back" style="width:36px;height:36px;border:0;background:none;color:var(--ink);cursor:pointer"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+            <div style="flex:1;font-family:Menlo,monospace;font-size:10.5px;letter-spacing:.14em;color:var(--faint)">STREAK</div>
+          </div>
+          <div style="flex:1;display:flex;flex-direction:column;align-items:center;padding-top:8px">
+            <div class="ringbox" style="width:150px;height:150px">
+              <svg viewBox="0 0 96 96" width="150" height="150">
+                <circle cx="48" cy="48" r="40" stroke="var(--line)" stroke-width="6" fill="none"/>
+                <circle cx="48" cy="48" r="40" stroke="#D9B256" stroke-width="6" fill="none" stroke-linecap="round" stroke-dasharray="251" stroke-dashoffset="26"/>
+              </svg>
+              <div class="num"><b style="font-size:40px">16</b><span>DAYS</span></div>
+            </div>
+            <p style="font-family:Menlo,monospace;font-size:10px;letter-spacing:.18em;color:var(--faint);margin-top:6px">LONGEST 23 · NOV 3 – NOW</p>
+            <div id="streakCal" style="margin-top:18px;display:grid;grid-template-columns:repeat(7,26px);gap:6px"></div>
+            <div style="display:flex;gap:26px;margin-top:20px;text-align:center">
+              <div><b style="font-size:18px">112</b><div style="font-family:Menlo,monospace;font-size:8px;letter-spacing:.18em;color:var(--faint);margin-top:2px">REVIEWS</div></div>
+              <div><b style="font-size:18px">9<span style="color:var(--faint);font-size:11px">/wk</span></b><div style="font-family:Menlo,monospace;font-size:8px;letter-spacing:.18em;color:var(--faint);margin-top:2px">CURRENT PACE</div></div>
+              <div><b style="font-size:18px">92<small style="font-size:11px">%</small></b><div style="font-family:Menlo,monospace;font-size:8px;letter-spacing:.18em;color:var(--faint);margin-top:2px">DAY-7 RECALL</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="toast" id="toast" role="status"></div>
+      </div>
+    </div>
+
+    <!-- ══════════ INSPECTOR ══════════ -->
+    <aside class="inspector" aria-live="polite">
+      <h2>VIEW INSPECTOR</h2>
+      <div class="routeline" id="routeLine">ROUTE /</div>
+      <ol id="blockList"></ol>
+      <div class="notes" id="notesBox"></div>
+    </aside>
+  </section>
+</main>
+
+<style>
+  .chiprow{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{border:1px solid var(--line);border-radius:18px;padding:6px 12px;font-size:11px;font-weight:650;color:var(--muted);background:transparent;cursor:pointer;letter-spacing:.03em}
+  .chip.on{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+  #orderSeg button,#libSeg button,#themeSeg button{flex:1;border:0;background:transparent;padding:9px 0;font-size:11px;font-weight:700;color:var(--muted);border-radius:9px;cursor:pointer;letter-spacing:.05em}
+  #themeSeg button{padding:7px 12px}
+  #orderSeg button.on,#libSeg button.on,#themeSeg button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.35)}
+  .artisttile,.albumtile{display:flex;flex-direction:column;align-items:center;gap:5px;border:0;background:none;cursor:pointer;padding:2px;color:var(--ink)}
+  .aname{font-size:10.5px;font-weight:650;color:var(--ink);font-family:Menlo,monospace}
+  .acount{font-family:Menlo,monospace;font-size:8px;letter-spacing:.12em;color:var(--faint)}
+  #azRail{position:absolute;right:1px;top:64px;bottom:8px;display:flex;flex-direction:column;justify-content:center;gap:1px;z-index:6}
+  .azletter{font-family:Menlo,monospace;font-size:9.5px;font-weight:700;color:var(--accent);cursor:pointer;height:11px;line-height:11px;text-align:center;width:14px}
+  .azletter.off{color:var(--faint);opacity:.3;cursor:default}
+  .deckcard{display:flex;flex-direction:column;gap:9px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;text-align:left;color:var(--ink)}
+  .deckcard.due{border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+  .deckcount{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+  .deckname{font-size:12.5px;font-weight:700}
+  .deckmeta{font-family:Menlo,monospace;font-size:7.5px;letter-spacing:.12em;color:var(--faint);line-height:1.6}
+  .barrow{display:flex;align-items:center;gap:8px}
+  .barlabel{width:52px;font-family:Menlo,monospace;font-size:8px;letter-spacing:.08em;color:var(--muted)}
+  .bartrack{flex:1;height:6px;border-radius:3px;background:var(--panel2);overflow:hidden}
+  .barfill{height:100%;background:var(--accent);border-radius:3px}
+  .barval{width:28px;text-align:right;font-family:Menlo,monospace;font-size:9px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .calcell{width:26px;height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:9px;font-family:Menlo,monospace;color:var(--faint)}
+  .calcell.on{background:color-mix(in srgb,#D9B256 24%,transparent);color:#D9B256;font-weight:700}
+  .calcell.today{box-shadow:inset 0 0 0 1.5px var(--accent)}
+  .node{cursor:pointer;transition:transform .14s ease,border-color .14s ease}
+  .node:hover{transform:translateY(-2px);border-color:var(--chrome-accent)}
+  .rows .row:hover,.deckcard:hover,.artisttile:hover,.albumtile:hover{background:var(--panel2)}
+  .azletter{transition:opacity .14s}
+  button:focus-visible,input:focus-visible,[role="switch"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .modeSeg{display:flex;background:var(--panel2);border-radius:10px;padding:3px;gap:2px}
+  .modeSeg button{border:0;background:transparent;color:var(--muted);font-family:Menlo,monospace;font-size:8.5px;letter-spacing:.2em;font-weight:700;padding:5px 14px;border-radius:8px;cursor:pointer}
+  .modeSeg button.on{background:var(--panel);color:var(--ink)}
+</style>
+
+<script>
+/* ═══ Earworm IA mock — client machine. Vanilla JS, no build. ═══ */
+const $  = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+
+const ORDERS = ['DUE', 'RANDOM', 'HARDEST', 'NEWEST'];
+let orderIdx = 1, cardNo = 4;
+
+/* ── tabs ── */
+const ICON = {
+  today:  '<circle cx="12" cy="12" r="8.4"/><path d="M12 7.6V12l3 2"/>',
+  decks:  '<rect x="4" y="6.5" width="16" height="4.6" rx="2"/><rect x="4" y="13" width="16" height="4.6" rx="2"/>',
+  library:'<path d="M5.5 6.5v12M9.8 6.5v12M14.2 7.6l4 10.6"/>',
+  stats:  '<path d="M5 19.5V10M12 19.5V5.5M19 19.5v-8.5"/>',
+};
+const TAB_ROUTE = { today: 'today', decks: 'decks', library: 'library', stats: 'stats' };
+function renderTabbars() {
+  const cur = document.documentElement.dataset.route || 'today';
+  $$('.tabbar').forEach(bar => {
+    bar.innerHTML = ['today','decks','library','stats'].map(t =>
+      '<button data-go="' + t + '" class="' + (TAB_ROUTE[t] === cur ? 'on' : '') + '" aria-label="' + t + '"><svg viewBox="0 0 24 24">' + ICON[t] + '</svg>' + t.toUpperCase() + '</button>'
+    ).join('');
+  });
+}
+
+/* ── inspector ── */
+const INSPECTOR = {
+  login: { r: '/login', b: [['GATE','One-time Spotify auth; never a tab, never re-asked.'],['TRUST','Private beta copy — library stays on device.'],['PRIMARY','Continue with Spotify. Session opens into /.']], n: 'Earliest trust moment in the app.' },
+  today: { r: '/', b: [['HEADER','Date + library count. No second person anywhere.'],['DUE RING','12 due · the primary verb is START REVIEW.'],['IN ROTATION','Saved filters as shortcuts into sessions.'],['WEAKEST OF THE WEEK','3 rows with S / D readouts — SRS as product.'],['TAB BAR','4 tabs · 48pt targets · one accent token.']], n: 'Cold start to session in two taps.' },
+  'review-listen': { r: '/review?order=random', b: [['MysteryArtwork','172px tile, “?” glyph — identity strictly hidden.'],['WAVEFORM','0:04 / 0:10 deterministic window from the 30s preview.'],['ORDER CHIP','Cycles DUE → RANDOM → HARDEST → NEWEST in-place.'],['FLAG','“not this song” — wrong-match report, underline weight.'],['REVEAL','Full-width primary verb, bottom of screen.']], n: 'RANDOM never plays the same song twice in a row (queue interleave).' },
+  'review-lyrics-listen': { r: '/review?order=random&mode=lyrics', b: [['PROMPT','One cached LRCLIB line instead of silence — recall driven by the lyric, not by association.'],['SOURCE','Line pulled from plainLyrics cache; miss keeps SONG ID (never a blank card).'],['ORDER CHIP','Same four order modes; MODE chip flips back to SONG ID in place.'],['SUBJECT','Same fsrs_cards row — lyrics mode changes the prompt, not the schedule.'],['REVEAL SONG','Full-width primary verb, bottom of screen.']], n: 'A second prompt type, not a second database.' },
+  'review-reveal': { r: '/review — revealed', b: [['COVER','Actual album art (this stopped being an initials tile today).'],['IDENTITY','Title / artist / ALBUM · YEAR mono caption.'],['LYRICS + CREDITS','Collapsible card — LRCLIB text, Genius credits.'],['FSRS PANEL','Stability 4.2d · difficulty 6.4 · 3 lapses · next due.'],['GRADE ROW','AGAIN / GOOD / EASY with ts-fsrs interval preview per button.']], n: 'The payoff screen. Everything else earns this moment.' },
+  decks: { r: '/decks', b: [['DECK','A saved filter over the library — never a copy.'],['BUILT-INS','All saved 2,028 · This decade 678 · Weak spots 14 · Hip-hop 512.'],['COUNTS','Live count from tracks; DUE badge from fsrs_cards.'],['+ NEW DECK','Dashed ghost button, same rank as empty states.'],['TAB BAR','Decks = tab 2 of 4.']], n: 'Tap a deck → review with that filter. Loop closes in 2 taps.' },
+  deckbuilder: { r: '/deckbuilder  (sheet)', b: [['FILTER GROUPS','Genre + decade multi-select. Zero typing required.'],['ORDER','DUE / RANDOM / HARDEST / NEWEST segmented control.'],['NO BACK-TO-BACK','The interleave guarantee, visible and default ON.'],['LIVE ESTIMATE','Recounts on every chip tap — the IxDF feedback loop.'],['CREATE DECK','Writes decks row → dismisses → toast confirms.']], n: 'The only place filters are edited — one way in, one way out.' },
+  library: { r: '/library', b: [['SEARCH','Instant LIKE over title/artist/album, COLLATE NOCASE.'],['COUNT','“N MATCHES” — speed made visible, 2028 rows sub-frame.'],['S / A / ALBUMS','One dataset, three readings, segmented control.'],['A–Z RAIL','Absolute overlay (title sort only); scrollToIndex + offset fallback.'],['TAB BAR','Library = tab 3 of 4.']], n: 'Finger-travel audit — rail kills scroll fatigue; jump IS the browse.' },
+  artist: { r: '/artist?id=ken-carson', b: [['MARK','Deterministic initials — fixes repeated covers from joined multi-artist strings.'],['FACTS','Saved count + album count for this artist.'],['TOP TRACKS','3 rows, pure browsing, stability-oblivious.'],['ALBUMS','Horizontal rail into /album.']], n: 'Existing screen. Mocked to anchor the IA, not to redesign it.' },
+  album: { r: '/album?id=more-chaos', b: [['COVER','Full-width, 236px, no chrome in the way.'],['META','Artist · year · track count.'],['TRACKLIST','Numbered rows → /track/[id].']], n: 'Existing screen. The collection anchor of the IA.' },
+  track: { r: '/track/[id]', b: [['HERO','Cover · title · artist · ALBUM · YEAR.'],['AUDIO CARD','Native 30s native preview (Deezer MP3) — never a WebView.'],['LYRICS + CREDITS','The same collapsible panel as the reveal (DRY).'],['YOUTUBE','Deep link into the YouTube app — embeds are refused (152-4).']], n: 'Lyrics panel shared verbatim with reveal. One definition, two mounts.' },
+  stats: { r: '/stats', b: [['RETENTION RING','30-day rolling, derived from fsrs_cards.'],['SCHEDULER','ts-fsrs v5 · R 0.9 · fuzz off · intervals re-previewed per grade.'],['COVERAGE','1,214 / 2,028 reviewed — progress, not vanity %.'],['DECADE PROFILE','Where the retention holes hide.'],['GENRE PROFILE','Retention per genre after /v1/artists genre batch sync.'],['WEAKEST 3','Same list as Today — this is the full readout.']], n: 'Every number derives from the review log — zero counters stored.' },
+  settings: { r: '/settings', b: [['ACCOUNT','Provider row + sync stamp; re-sync is explicit and honest.'],['THEME','Sleeve / Stage — actually flips this whole mock.'],['STREAK','Links to /streak.'],['DROP DEMO','The only destructive control; confirm-gated.']], n: 'Destruction lives here alone; everywhere else informs.' },
+  streak: { r: '/streak', b: [['RING + COUNT','Current streak; longest is 23.'],['MONTH GRID','Filled dots = days trained this month.'],['PACE','Reviews / week + day-7 recall.']], n: 'Flame uses --hard token, never green — green is success semantic.' },
+};
+function renderInspector(key) {
+  document.documentElement.dataset.route = key;
+  $('#routeLine').textContent = 'ROUTE  ' + INSPECTOR[key].r;
+  $('#blockList').innerHTML = INSPECTOR[key].b.map((pair, i) =>
+    '<li><span class="n">' + String(i + 1).padStart(2, '0') + '</span><span><b>' + pair[0] + '</b> — ' + pair[1] + '</span></li>'
+  ).join('');
+  $('#notesBox').innerHTML = '<b>IxDF note</b> — ' + INSPECTOR[key].n;
+  renderTabbars();
+}
+function go(key) {
+  $$('.page').forEach(p => p.classList.toggle('on', p.dataset.page === key));
+  const sc = $('.page.on .scroll');
+  if (sc) sc.scrollTop = 0;
+  renderInspector(key);
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-go],[data-toast]');
+  if (!t) return;
+  if (t.dataset.toast) { toast(t.dataset.toast); return; }
+  go(t.dataset.go);
+});
+
+/* ── toast ── */
+let toastTimer = null;
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+}
+
+/* ── tab bar + flow-map triggers refresh ── */
+
+/* ── waveform ── */
+const wave = $('#waveform');
+for (let i = 0; i < 42; i++) {
+  const h = Math.round(10 + Math.abs(Math.sin(i * 1.7) + Math.sin(i * 0.6 + 2)) * 18);
+  const bar = document.createElement('i');
+  bar.style.height = h + '%';
+  if (i < 15) bar.className = 'played';
+  wave.appendChild(bar);
+}
+
+/* ── order chip cycle ── */
+$('#orderChip').addEventListener('click', () => {
+  orderIdx = (orderIdx + 1) % ORDERS.length;
+  $('#orderChip').textContent = 'ORDER: ' + ORDERS[orderIdx];
+  $('#orderChip').classList.toggle('on', ORDERS[orderIdx] === 'RANDOM');
+});
+$('#flagBtn').addEventListener('click', () => toast('Flagged on device — demo tone will play'));
+
+/* ── review progression ── */
+$$('.grade').forEach(btn => btn.addEventListener('click', () => {
+  cardNo += 1;
+  toast('Scheduled · ' + btn.dataset.grade);
+  if (cardNo > 12) { cardNo = 1; go('today'); toast('Session complete · 12 cards'); }
+  else { $('#cardNo').textContent = cardNo; go('review-listen'); }
+}));
+
+/* ── reveal + track lyrics accordions ── */
+function wireAccordion(toggleId, blockId, chevId) {
+  let open = true;
+  $(toggleId).addEventListener('click', () => {
+    open = !open;
+    $(blockId).style.display = open ? 'block' : 'none';
+    $(chevId).textContent = open ? '⌃' : '⌄';
+  });
+}
+wireAccordion('#lyricsToggle', '#lyricsBlock', '#lyricsChev');
+wireAccordion('#trackLyricsToggle', '#trackLyricsBlock', '#trackLyricsChev');
+
+/* ── flow map nodes are already delegated via [data-go] ── */
+
+/* ── decks ── */
+const DECKS = [
+  { name: 'All saved', count: '2,028', meta: 'NO FILTERS · 12 DUE', due: true },
+  { name: 'This decade', count: '678', meta: '2020S / 2010S · 7 DUE', due: true },
+  { name: 'Weak spots', count: '14', meta: 'STABILITY < 7D · 5 DUE', due: true, hard: true },
+  { name: 'HIP-HOP', count: '512', meta: 'GENRE · 8 DUE' },
+];
+function renderDecks() {
+  $('#deckGrid').innerHTML = DECKS.map(d =>
+    '<button class="deckcard' + (d.due ? ' due' : '') + '"><div><div class="deckname">' + d.name + '</div><div class="deckmeta">' + d.meta + '</div></div><div class="deckcount">' + d.count + '</div></button>'
+  ).join('');
+}
+$('#deckGrid').addEventListener('click', e => {
+  const card = e.target.closest('.deckcard');
+  if (card) { toast('Session started · ' + card.querySelector('.deckname').textContent); go('review-listen'); }
+});
+
+/* ── deck builder ── */
+const GENRES = ['HIP-HOP', 'POP', 'INDIE', 'ROCK', 'ELECTRONIC'];
+const DECADES = ['2020S', '2010S', '2000S', '90S'];
+const sel = { genre: new Set(['HIP-HOP']), decade: new Set(['2020S']), order: 'RANDOM', noRepeat: true };
+function chipRow(id, items, store) {
+  const row = $(id);
+  items.forEach(item => {
+    const b = document.createElement('button');
+    b.className = 'chip' + (sel[store].has(item) ? ' on' : '');
+    b.textContent = item;
+    b.addEventListener('click', () => {
+      sel[store].has(item) ? sel[store].delete(item) : sel[store].add(item);
+      b.classList.toggle('on');
+      updateEstimate();
+    });
+    row.appendChild(b);
+  });
+}
+chipRow('#genreChips', GENRES, 'genre');
+chipRow('#decadeChips', DECADES, 'decade');
+const orderSeg = $('#orderSeg');
+ORDERS.forEach(o => {
+  const b = document.createElement('button');
+  b.textContent = o;
+  b.className = o === sel.order ? 'on' : '';
+  b.addEventListener('click', () => {
+    sel.order = o;
+    $$('#orderSeg button').forEach(x => x.classList.toggle('on', x === b));
+    updateEstimate();
+  });
+  orderSeg.appendChild(b);
+});
+$('#repeatToggle').addEventListener('click', function () {
+  sel.noRepeat = !sel.noRepeat;
+  this.setAttribute('aria-checked', String(sel.noRepeat));
+  this.style.background = sel.noRepeat ? 'var(--accent)' : 'var(--panel2)';
+  this.firstElementChild.style.left = sel.noRepeat ? '22px' : '3px';
+});
+function estimate() {
+  const g = sel.genre.size, d = sel.decade.size;
+  if (!g && !d) return 2028;
+  return Math.min(2028, 120 + g * 150 + d * 95 + g * d * 25);
+}
+function updateEstimate() {
+  $('#estCount').textContent = 'EST. ' + estimate().toLocaleString() + ' TRACKS';
+  $('#estOrder').textContent = 'ORDER · ' + sel.order + (sel.noRepeat ? ' · NO REPEATS' : '');
+}
+$('#createDeckBtn').addEventListener('click', () => {
+  const label = (sel.genre.size ? Array.from(sel.genre).join('+') : 'ALL') + (sel.decade.size ? ' · ' + Array.from(sel.decade).join('/') : '');
+  DECKS.push({ name: label || 'CUSTOM DECK', count: estimate().toLocaleString(), meta: 'CUSTOM · ' + sel.order });
+  renderDecks();
+  toast('Deck saved · ' + label);
+  go('decks');
+});
+
+/* ── library panes + count + z-rail ── */
+const libSeg = $('#libSeg');
+[['songs','SONGS'],['artists','ARTISTS'],['albums','ALBUMS']].forEach(([key, label], i) => {
+  const b = document.createElement('button');
+  b.textContent = label;
+  b.className = i === 0 ? 'on' : '';
+  b.addEventListener('click', () => {
+    $$('#libSeg button').forEach(x => x.classList.toggle('on', x === b));
+    $$('[data-pane]').forEach(p => { p.style.display = p.dataset.pane === key ? (key === 'songs' ? 'block' : 'grid') : 'none'; });
+    $('#azRail').style.display = key === 'songs' ? 'flex' : 'none';
+  });
+  libSeg.appendChild(b);
+});
+$('#libraryQuery').addEventListener('input', e => {
+  const n = e.target.value.trim().length ? (e.target.value.trim().toLowerCase() === 'deaf' ? 2 : e.target.value.length % 9 + 1) : 0;
+  $('#matchCount').textContent = n + (n === 1 ? ' MATCH' : ' MATCHES');
+});
+const rail = $('#azRail');
+'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'.split('').forEach(letter => {
+  const b = document.createElement('button');
+  b.className = 'azletter' + ('DH#'.includes(letter) ? '' : ' off');
+  b.textContent = letter;
+  b.addEventListener('click', () => { if (!b.classList.contains('off')) toast('Jump to “' + letter + '”'); });
+  rail.appendChild(b);
+});
+
+/* ── track play toggle ── */
+let playing = false;
+$('#playToggle').addEventListener('click', () => {
+  playing = !playing;
+  $('#playIcon').innerHTML = playing
+    ? '<path d="M7.5 5h3.4v14H7.5zM13.1 5h3.4v14h-3.4z"/>'
+    : '<path d="M8 5v14l11-7z"/>';
+  $('#previewLine').textContent = playing ? '0:11 / 0:30' : 'paused at 0:11';
+});
+
+/* ── stats bars ── */
+const DECADE_BARS = [['1960S',2],['1970S',3],['1980S',5],['1990S',9],['2000S',17],['2010S',30],['2020S',34]];
+const GENRES_BAR = [['HIP-HOP',41],['R&B/POP',22],['ELECTRONIC',14],['INDIE',9],['OTHER',14]];
+const mkBars = (id, rows) => { $(id).innerHTML = rows.map(([label, v]) =>
+  '<div class="barrow"><span class="barlabel">' + label + '</span><div class="bartrack"><div class="barfill" style="width:' + Math.min(100, v * 2.4) + '%"></div></div><span class="barval">' + v + '%</span></div>'
+).join(''); };
+mkBars('#decadeBars', DECADE_BARS);
+mkBars('#genreBars', GENRES_BAR);
+
+/* ── streak calendar (Nov 2026, Nov 1 = Sunday) ── */
+const cal = $('#streakCal');
+for (let d = 1; d <= 30; d++) {
+  const cell = document.createElement('div');
+  cell.className = 'calcell' + (d <= 16 ? ' on' : '') + (d === 16 ? ' today' : '');
+  cell.textContent = d;
+  cal.appendChild(cell);
+}
+
+/* ── theme ── */
+function setTheme(name) {
+  document.documentElement.dataset.theme = name;
+  $$('[data-settheme]').forEach(b => b.classList.toggle('on', b.dataset.settheme === name));
+  const ts = $('#themeSeg');
+  if (ts && !ts.childElementCount) {
+    ['STAGE', 'SLEEVE'].forEach(t => {
+      const b = document.createElement('button');
+      b.textContent = t;
+      b.className = (t.toLowerCase() === name ? 'on' : '');
+      b.addEventListener('click', () => setTheme(t.toLowerCase()));
+      ts.appendChild(b);
+    });
+  }
+}
+$$('[data-settheme]').forEach(b => b.addEventListener('click', () => setTheme(b.dataset.settheme)));
+
+/* ── LYRICS mode wiring ── */
+const WL = $('#waveformL');
+if (WL) for (let i = 0; i < 34; i++) {
+  const h = Math.round(10 + Math.abs(Math.sin(i * 2.1 + 0.7) + Math.sin(i * 0.5 + 1.2)) * 16);
+  const bar = document.createElement('i');
+  bar.style.height = h + '%';
+  if (i < 13) bar.className = 'played';
+  WL.appendChild(bar);
+}
+const CURRENT_MODE = { v: 'SONG ID' };
+$$('.modeSeg').forEach(seg => {
+  seg.addEventListener('click', e => {
+    const btn = e.target.closest('[data-setmode]');
+    if (!btn) return;
+    const target = btn.dataset.setmode;
+    CURRENT_MODE.v = target === 'review-listen' ? 'SONG ID' : 'LYRICS';
+    $$('.modeSeg').forEach(x => x.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.setmode === target)));
+    const echo = $('#modeEcho');
+    if (echo) { echo.textContent = CURRENT_MODE.v; echo.classList.add('on'); }
+    toast('Mode · ' + CURRENT_MODE.v);
+    go(target);
+  });
+});
+$$('.orderChipTwin').forEach(chip => chip.addEventListener('click', () => $('#orderChip').click()));
+const echoBtn = $('#modeEcho');
+if (echoBtn) echoBtn.addEventListener('click', () => go(CURRENT_MODE.v === 'LYRICS' ? 'review-lyrics-listen' : 'review-listen'));
+const flagL = $('#flagBtnL');
+if (flagL) flagL.addEventListener('click', () => toast('Flagged on device — demo tone will play'));
+// keep the lyrics-card echo in sync with the main counter
+const origCardSync = () => $$('.cardNoEcho').forEach(el => { el.textContent = document.getElementById('cardNo').textContent; });
+setInterval(origCardSync, 300);
+
+/* ── deck builder: MODE chips ── */
+const MODES = [['SONG ID', 'name the song from silence'], ['LYRICS', 'name the song from a line']];
+const modeChips = $('#modeChips');
+MODES.forEach(([label], i) => {
+  const b = document.createElement('button');
+  b.className = 'chip' + (i === 0 ? ' on' : '');
+  b.textContent = label;
+  b.addEventListener('click', () => {
+    modeChips.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b));
+    toast('Default mode · ' + label);
+  });
+  modeChips.appendChild(b);
+});
+
+/* ── boot ── */
+renderDecks();
+updateEstimate();
+setTheme('sleeve');
+const CYCLE = ['login','today','decks','deckbuilder','review-listen','review-lyrics-listen','review-reveal','library','artist','album','track','stats','settings','streak'];
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  const cur = document.documentElement.dataset.route || 'today';
+  const i = CYCLE.indexOf(cur);
+  if (e.key === 'ArrowRight' && i >= 0) go(CYCLE[(i + 1) % CYCLE.length]);
+  if (e.key === 'ArrowLeft'  && i >= 0) go(CYCLE[(i - 1 + CYCLE.length) % CYCLE.length]);
+});
+go('today');
+</script>
+</body>
+</html>

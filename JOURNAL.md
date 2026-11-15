@@ -253,3 +253,25 @@ Append-only. A changed mind is a new entry marking the old one superseded.
   on the phone — it has been off the CoreDevice tunnel since before this change;
   playback was probe-proven natively (see 2026-11-16 entry) but the reveal and
   lyrics surfaces have never been seen on screen.
+
+## 2026-11-16 — Trainer IA click-through mock (throwaway)
+
+- `docs/mocks/2026-11-16-trainer-ia/mock.html` — full-app IA on the real tokens
+  (sleeve default, stage one click away; the phone flips every token, hairlines,
+  accents, grade colors; left map + right view inspector update per screen).
+- 13 reachable screens wired as a state machine; DEVTOOLS click-through proven
+  end-to-end (JS console clean): today → start → order chip cycle → REVEAL →
+  GOOD → card 5 → create deck (5 cards) → library → track → theme flip.
+- LIVE BUG fixed this session: duplicate `DECADES` const killed the whole
+  <script> (inspector stayed empty); renamed to DECADE_BARS, verified clean.
+- SLEEVE is the default; the stage canvas initially shipped self-referential
+  chrome tokens (`--chrome-bg:var(--chrome-bg)`) from an over-eager hex→var
+  pass; restored literal hexes, both shots re-verified.
+- LYRICS MODE = a prompt change, never a second database: cached LRCLIB line
+  instead of silence; subject stays one fsrs_cards row. REVEAL shows per-grade
+  interval previews straight from core's `IntervalPreview` (ts-fsrs v5,
+  request_retention 0.9, fuzz off — already in packages/core, never surfaced).
+- Mock verified sleeve (shot.png) and stage (shot-stage.png) via headless
+  Chrome; live clicks + console clean via chrome-devtools MCP.
+- NOT production code. Production moves only on the owner's approval of these
+  screens; lyrics-as-prompt and interval previews are not in the app yet.
