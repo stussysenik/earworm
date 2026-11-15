@@ -42,8 +42,9 @@ xcrun xcdevice list | grep -A3 "$UDID"   # want interface "usb"
 PASS: `State = connected`.
 FAIL: **no `ioreg` node** → the link is power-only, and no trust prompt can ever
 appear: charging proves the power pins and nothing else. Swap to the data cable
-that worked before, plug straight into the Mac (not the dock, not the Studio
-Display), keep the phone unlocked, re-run. Still nothing → System Settings →
+that worked before and plug into the Mac or the Studio Display's back ports
+(both enumerate here; a charge-only dock port does not), keep the phone
+unlocked, re-run. Still nothing → System Settings →
 Privacy & Security → *Allow accessories to connect* → "Ask for new accessories".
 FAIL: `available (pairing)` → tap Trust on the unlocked phone.
 `unavailable` → G0 first, then unlock and replug; then reboot the phone;

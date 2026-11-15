@@ -129,3 +129,9 @@ Append-only. A changed mind is a new entry marking the old one superseded.
   **not** read by Metro — `apps/mobile/.env.local` is. Updating the root file
   alone silently keeps the old `EXPO_PUBLIC_SPOTIFY_CLIENT_ID` in the bundle.
 - Undo: revert this commit.
+
+## 2026-11-15 — Studio Display back ports enumerate (corrects the entry above)
+
+- The phone enumerated on the Studio Display's rear USB-C ports, so the previous
+  entry's "not the Studio Display" hint was wrong; only a charge-only dock port
+  fails. G1 text corrected in place, since it is a view of the procedure.
