@@ -11,6 +11,7 @@ export interface AudioResolution {
 }
 
 export const PREVIEW_SECONDS = 30;
+const PREVIEW_TTL_MS = 180 * 24 * 60 * 60 * 1000;
 
 // Order of preference: a cached preview, a fresh Deezer preview, then YouTube.
 // Deezer previews are plain MP3 URLs, so playback is native audio — the one
@@ -21,8 +22,10 @@ export async function resolveAudio(
   artist: string,
   durationMs = 0,
 ): Promise<AudioResolution> {
+  // Deezer preview links are signed with an `exp` stamp roughly a year out, so
+  // a cached row is re-resolved well before it can start returning 403.
   const cachedPreview = getPreview(trackId);
-  if (cachedPreview) {
+  if (cachedPreview && Date.now() - cachedPreview.resolved_at < PREVIEW_TTL_MS) {
     return {
       source: 'preview',
       previewUrl: cachedPreview.preview_url,

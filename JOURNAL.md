@@ -195,3 +195,16 @@ Append-only. A changed mind is a new entry marking the old one superseded.
   preview (`hash(track:segment) % (30 − snippet)`), so a card always hears the
   same phrase and different cards land elsewhere. The track screen adds
   shuffle, ±5s start and a 10/15/20/30s window.
+
+### 2026-11-16 — On-device proof, TTL guard
+
+- **Native remote-MP3 playback confirmed on the device**, not assumed: a probe
+  in `_layout.tsx` played the Deezer preview (`createAudioPlayer`, volume 0.05)
+  and logged `loaded true playing true t 9.50→12.00 dur 30.0`. Probe removed
+  after the proof — it was scaffolding, not a feature.
+- **Deezer preview links are signed** (`hdnea=exp=…` in the query), so a cached
+  row is re-resolved after 180 days instead of being served until 403.
+- **Player-swap race closed.** When the preview resolves after the user taps
+  play, `useAudioPlayer` recreates the player; `started.current` used to carry
+  over, so the arriving source would never start. Both screens now rebind the
+  ref on player identity.

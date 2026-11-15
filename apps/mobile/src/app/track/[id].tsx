@@ -43,6 +43,7 @@ export default function TrackScreen() {
   const player = useAudioPlayer(uri ? { uri } : null);
   const status = useAudioPlayerStatus(player);
   const started = useRef(false);
+  const boundPlayer = useRef<typeof player | null>(null);
   const timeRef = useRef(0);
   timeRef.current = status.currentTime;
 
@@ -82,6 +83,11 @@ export default function TrackScreen() {
   // Native preview playback: seek to the chosen start on the rising edge, then
   // let the clock stop the window. No WebView involved in making sound.
   useEffect(() => {
+    // Preview arriving after the tap swaps the player; the new one must start.
+    if (boundPlayer.current !== player) {
+      boundPlayer.current = player;
+      started.current = false;
+    }
     if (!playing) {
       started.current = false;
       player.pause();

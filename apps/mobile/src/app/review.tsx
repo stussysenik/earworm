@@ -50,6 +50,7 @@ export default function ReviewScreen() {
   const player = useAudioPlayer(uri ? { uri } : null);
   const status = useAudioPlayerStatus(player);
   const started = useRef(false);
+  const boundPlayer = useRef<typeof player | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const current = queue[index] ?? null;
@@ -77,6 +78,12 @@ export default function ReviewScreen() {
   // rising edge, play natively, let the timer stop at snippetSeconds. The same
   // card always hears the same window; different cards land elsewhere.
   useEffect(() => {
+    // A new player (demo → preview swap) has nothing played yet; without this
+    // the source that arrives after the tap would never start.
+    if (boundPlayer.current !== player) {
+      boundPlayer.current = player;
+      started.current = false;
+    }
     if (!playing) {
       started.current = false;
       player.pause();
