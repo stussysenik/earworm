@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ear·worm — design system + screens · 2026-11-15</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..800&family=Spline+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* ============ ear·worm — SLEEVE (light) & STAGE (dark) tokens ============ */
+/* One concept: riso-zine indie radio. One accent: tangerine. Meaning hues: grading only. */
+:root{
+  --font-display:"Bricolage Grotesque", sans-serif;
+  --font-ui:"Spline Sans", sans-serif;
+  --font-mono:"Space Mono", monospace;
+  --r-lg:22px; --r-md:14px; --r-sm:10px;
+  --sp-1:4px; --sp-2:8px; --sp-3:16px; --sp-4:24px; --sp-5:32px;
+}
+.sleeve{ /* paper — the record sleeve */
+  --bg:#F6F1E7; --panel:#FFFDF6; --panel2:#ECE7D9; --line:#DED7C4;
+  --ink:#221E17; --muted:#6F675A; --faint:#A89D8D;
+  --accent:#FF4F04; --on-accent:#1F0D02;
+  --again:#C4432F; --hard:#A87B1E; --good:#1F7A46; --easy:#2F6FB4;
+  --shadow:6px 6px 0 rgba(34,30,23,.92);
+  --grain-op:.5; --chip-bd:#221E17;
+}
+.stage{ /* espresso — the listening room */
+  --bg:#16110D; --panel:#1F1A15; --panel2:#282119; --line:#352C23;
+  --ink:#EFE7D9; --muted:#A89888; --faint:#6E6256;
+  --accent:#FF6A1F; --on-accent:#200E02;
+  --again:#E0604C; --hard:#D9A441; --good:#35C96E; --easy:#5EA7E0;
+  --shadow:0 18px 48px rgba(0,0,0,.5);
+  --grain-op:.35; --chip-bd:#3A3026;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-font-smoothing:antialiased}
+body{background:#211F1B;color:#C9C4B8;font-family:var(--font-ui);min-height:100vh;padding:44px 48px}
+
+/* grain — riso print texture over every frame */
+.grain{position:relative}
+.grain::after{content:"";position:absolute;inset:0;z-index:40;pointer-events:none;opacity:.07;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");}
+
+/* ============ comp sheet chrome ============ */
+.sheet-head{display:flex;justify-content:space-between;align-items:flex-end;gap:48px;margin-bottom:34px;border-bottom:1px solid #35322C;padding-bottom:26px}
+.wordmark{font-family:var(--font-display);font-weight:800;font-size:38px;color:#F1EDE3;letter-spacing:-.03em}
+.wordmark em{font-style:normal;color:#FF6A1F}
+.sheet-head p{font-size:13px;color:#8E8A7E;max-width:56ch;margin-top:8px;line-height:1.55}
+.sheet-head .meta{font-family:var(--font-mono);font-size:10px;text-align:right;color:#6E6A5E;line-height:1.9;white-space:nowrap}
+.sheet-head .meta b{color:#B9B4A6;font-weight:400}
+.rail{display:flex;gap:36px;align-items:flex-start}
+.frame-col{display:flex;flex-direction:column;gap:12px}
+.frame-label{font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#8E8A7E}
+.frame-label b{color:#F1EDE3;font-weight:400}
+.frame{background:var(--bg);border-radius:40px;overflow:hidden;position:relative;box-shadow:0 0 0 1px #35322C,0 40px 80px rgba(0,0,0,.55);display:flex;flex-direction:column;color:var(--ink)}
+.phone{width:390px;height:844px}
+
+/* status bar */
+.status{display:flex;justify-content:space-between;align-items:center;padding:15px 24px 0;font-family:var(--font-mono);font-size:11px;color:var(--ink)}
+
+/* ============ shared atoms ============ */
+.screen{flex:1;display:flex;flex-direction:column;padding:0 20px;overflow:hidden;position:relative;z-index:1}
+.pill{display:inline-flex;align-items:center;font-family:var(--font-mono);font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);border:1.5px dashed var(--chip-bd);border-radius:4px;padding:5px 9px;transform:rotate(-1.2deg);background:transparent}
+.btn{font-family:var(--font-ui);font-weight:700;border:none;cursor:pointer}
+.btn-primary{background:var(--accent);color:var(--on-accent);font-size:15.5px;border-radius:999px;height:54px;width:100%;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:var(--shadow)}
+.sleeve .btn-primary{box-shadow:6px 6px 0 rgba(34,30,23,.92)}
+.stage .btn-primary{box-shadow:none}
+.btn-ghost{background:transparent;color:var(--muted);font-size:13.5px;font-weight:600;height:44px;width:100%}
+.caption{font-family:var(--font-mono);font-size:8.5px;color:var(--faint);letter-spacing:.08em;text-transform:uppercase}
+.album{border-radius:var(--r-md);position:relative;overflow:hidden;flex-shrink:0}
+.album::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(10,6,3,.55))}
+.art-a{background:conic-gradient(from 210deg at 30% 70%,#FF3D2E 0deg,#B3127B 90deg,#3D1E5E 180deg,#0B3B5B 270deg,#FF3D2E 360deg)}
+.art-b{background:radial-gradient(circle at 70% 30%,#F5D90A 0 18%,#E4572E 19% 45%,#293241 46% 100%)}
+.art-c{background:linear-gradient(160deg,#0AD1C8 0%,#0A5C8C 45%,#101C2C 100%)}
+.art-d{background:repeating-linear-gradient(-45deg,#F4F2EC 0 10px,#16181B 10px 20px)}
+.art-e{background:conic-gradient(from 0deg at 60% 60%,#A3E635 0deg 70deg,#166534 70deg 180deg,#052E16 180deg 360deg)}
+.art-f{background:radial-gradient(circle at 30% 30%,#F0ABFC 0 15%,#7E22CE 16% 55%,#1E1030 56% 100%)}
+.note{position:absolute;z-index:2;color:rgba(255,255,255,.85)}
+.wave{display:flex;align-items:center;gap:4px;height:30px}
+.wave i{width:3px;border-radius:2px;background:var(--accent)}
+
+/* ============ frame 00 · the system board ============ */
+.system{width:560px;height:844px;padding:26px 26px 20px}
+.sys-title{font-family:var(--font-display);font-weight:800;font-size:29px;letter-spacing:-.02em;line-height:1.05;color:var(--ink)}
+.sys-title em{font-style:normal;color:var(--accent)}
+.sys-sub{font-size:11.5px;color:var(--muted);margin-top:8px;line-height:1.5}
+.palettes{display:flex;gap:12px;margin-top:16px}
+.palette{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);padding:14px}
+.palette h3{font-family:var(--font-mono);font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;font-weight:400}
+.swatch{display:flex;align-items:center;gap:9px;padding:4px 0}
+.chip{width:34px;height:22px;border-radius:5px;border:1px solid rgba(120,110,95,.35);flex-shrink:0}
+.swatch code{font-family:var(--font-mono);font-size:8px;color:var(--muted);line-height:1.35}
+.swatch code b{display:block;color:var(--ink);font-weight:400;letter-spacing:.06em}
+.tspec{margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);padding:14px 16px}
+.tspec h4{font-family:var(--font-mono);font-size:8px;letter-spacing:.18em;text-transform:uppercase;color:var(--faint);margin-bottom:10px;font-weight:400}
+.t-row{display:flex;align-items:baseline;justify-content:space-between;gap:14px;padding:5px 0;border-bottom:1px dashed var(--line)}
+.t-row:last-child{border-bottom:none}
+.t-demo{color:var(--ink);white-space:nowrap}
+.t-anno{font-family:var(--font-mono);font-size:7.5px;color:var(--faint);text-align:right;flex-shrink:0}
+.atoms{display:flex;gap:12px;margin-top:16px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);padding:14px}
+.atoms .a-btn{background:var(--accent);color:var(--on-accent);border:none;border-radius:999px;height:38px;padding:0 18px;font-family:var(--font-ui);font-weight:700;font-size:12.5px;cursor:pointer}
+.atoms .a-ghost{background:transparent;border:none;color:var(--muted);font-family:var(--font-ui);font-weight:600;font-size:12px;cursor:pointer}
+.principles{margin-top:14px;display:flex;flex-direction:column;gap:4px}
+.principles li{list-style:none;font-family:var(--font-mono);font-size:8px;color:var(--muted);letter-spacing:.04em;line-height:1.6}
+.principles li b{color:var(--ink);font-weight:400}
+
+/* ============ 01 · login (sleeve) ============ */
+.login{align-items:center;text-align:center;padding-top:6px}
+.collage{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;width:100%;margin:16px 0 20px}
+.collage .album{aspect-ratio:1/1;border-radius:12px}
+.login h1{font-family:var(--font-display);font-weight:800;font-size:56px;letter-spacing:-.04em;line-height:1;color:var(--ink)}
+.login h1 em{font-style:normal;color:var(--accent)}
+.tagline{color:var(--muted);font-size:14.5px;margin-top:10px;line-height:1.45;font-weight:500}
+.login-foot{margin-top:auto;padding:16px 0 26px;width:100%}
+.fineprint{font-size:9.5px;color:var(--faint);line-height:1.6;margin-top:13px}
+
+/* ============ 02 · deck overview (stage) ============ */
+.topbar{display:flex;justify-content:space-between;align-items:center;padding:14px 2px 0}
+.avatar{width:38px;height:38px;border-radius:50%;background:conic-gradient(from 40deg,#FF6A1F,#F5D90A,#E0604C,#FF6A1F);display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:800;font-size:13px;color:#1F0D02}
+.hello{font-size:10.5px;color:var(--muted);font-family:var(--font-mono);letter-spacing:.06em}
+.hello b{color:var(--ink);font-family:var(--font-ui);font-weight:600;font-size:13.5px;display:block;letter-spacing:0;margin-top:2px}
+.due-hero{padding:18px 2px 4px}
+.due-hero .n{font-family:var(--font-display);font-weight:800;font-size:78px;line-height:.9;letter-spacing:-.04em;color:var(--ink)}
+.due-hero .n small{font-family:var(--font-ui);font-size:14px;color:var(--muted);font-weight:600;letter-spacing:0}
+.due-hero .sub{color:var(--muted);font-size:12.5px;margin-top:10px}
+.due-hero .sub b{color:var(--accent);font-weight:700}
+.decks{display:flex;gap:9px;margin-top:16px}
+.deck{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);padding:12px 12px 11px;text-align:left}
+.deck .dl{font-family:var(--font-mono);font-size:8px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.deck .dc{font-family:var(--font-display);font-weight:800;font-size:27px;color:var(--ink);margin:7px 0 2px;letter-spacing:-.02em}
+.deck .ds{font-size:9.5px;color:var(--faint)}
+.deck.due{border-color:rgba(255,106,31,.5)}
+.deck.due .dl{color:var(--accent)}
+.duet{margin-top:14px}
+.duet-sec{display:flex;justify-content:space-between;align-items:baseline;padding:0 2px;margin-bottom:6px}
+.sec-t{font-family:var(--font-mono);font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.link{font-size:11.5px;color:var(--accent);font-weight:700}
+.rowd{display:flex;align-items:center;gap:11px;padding:8px 6px;border-bottom:1px solid var(--line)}
+.rowd:last-child{border-bottom:none}
+.rowd .album{width:44px;height:44px;border-radius:9px}
+.rowd .t{font-size:13px;font-weight:600;color:var(--ink)}
+.rowd .a{font-size:11px;color:var(--muted);margin-top:1px}
+.chip{margin-left:auto;font-family:var(--font-mono);font-size:9px;color:var(--hard);background:rgba(217,164,65,.12);border-radius:5px;padding:4px 7px}
+.chip.now{color:var(--accent);background:rgba(255,106,31,.12)}
+.scale-note{margin-top:auto;padding:10px 2px 20px;display:flex;justify-content:space-between;align-items:center}
+
+/* ============ 03 · review / listening (sleeve) ============ */
+.review-top{display:flex;align-items:center;justify-content:space-between;padding:12px 2px}
+.x{color:var(--muted);font-size:21px;background:none;border:none;cursor:pointer;font-family:var(--font-ui)}
+.streak{font-family:var(--font-mono);font-size:9.5px;color:var(--hard);letter-spacing:.05em}
+.pbar{height:3px;background:var(--panel2);border-radius:2px;overflow:hidden;margin:2px 2px 0}
+.pbar i{display:block;height:100%;width:18%;background:var(--accent)}
+.hint{text-align:center;color:var(--muted);font-family:var(--font-mono);font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;margin:14px 0 2px}
+.big-art{margin:6px auto 0;width:238px;height:238px;border-radius:var(--r-lg);border:2px solid var(--ink);box-shadow:var(--shadow)}
+.play{display:flex;justify-content:center;margin:16px 0 2px}
+.playbtn{width:72px;height:72px;border-radius:50%;background:var(--accent);border:2px solid var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:4px 4px 0 rgba(34,30,23,.92)}
+.stage .playbtn{box-shadow:none;border:none}
+.wave{justify-content:center;margin-top:10px}
+.time{text-align:center;font-family:var(--font-mono);font-size:10px;color:var(--muted);margin-top:4px}
+.q{text-align:center;margin-top:14px}
+.q .big{font-family:var(--font-display);font-weight:700;font-size:23px;color:var(--ink);letter-spacing:-.02em}
+.q .small{font-size:11px;color:var(--faint);margin-top:5px;font-family:var(--font-mono);letter-spacing:.06em}
+.review-foot{margin-top:auto;padding:14px 0 24px}
+
+/* ============ 04 · review / reveal & grade (stage) ============ */
+.reveal-art{margin:6px auto 0;width:176px;height:176px;border-radius:var(--r-lg);box-shadow:var(--shadow)}
+.answer{text-align:center;margin-top:16px}
+.answer h2{font-family:var(--font-display);font-weight:800;font-size:28px;letter-spacing:-.03em;color:var(--ink);line-height:1.05}
+.answer p{color:var(--muted);font-size:13px;margin-top:7px}
+.answer .src{font-family:var(--font-mono);font-size:8px;color:var(--faint);margin-top:9px;letter-spacing:.1em;text-transform:uppercase}
+.grade{display:flex;gap:8px;margin-top:16px}
+.gbtn{flex:1;border-radius:var(--r-md);background:var(--panel);border:1px solid var(--line);padding:10px 4px 9px;display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer}
+.gbtn .gl{font-size:12px;font-weight:700}
+.gbtn .gi{font-family:var(--font-mono);font-size:8px;color:var(--muted)}
+.g-again{color:var(--again)}.g-hard{color:var(--hard)}.g-good{color:var(--good)}.g-easy{color:var(--easy)}
+.g-good{border-color:rgba(53,201,110,.4)}
+.reps{text-align:center;font-size:10.5px;color:var(--faint);margin-top:11px;font-family:var(--font-mono)}
+
+/* ============ 05 · settings / segment strategy (sleeve) ============ */
+.settings h1{font-family:var(--font-display);font-weight:800;font-size:25px;color:var(--ink);padding:14px 2px 2px;letter-spacing:-.02em}
+.set-sub{font-size:11.5px;color:var(--muted);padding:0 2px 12px;font-weight:500}
+.sec-h{font-family:var(--font-mono);font-size:8px;letter-spacing:.2em;text-transform:uppercase;color:var(--faint);margin:12px 2px 7px}
+.opt{display:flex;gap:11px;align-items:flex-start;background:var(--panel);border:1.5px solid var(--line);border-radius:var(--r-md);padding:12px 13px;margin-bottom:9px;cursor:pointer}
+.opt.sel{border-color:var(--ink);box-shadow:4px 4px 0 rgba(34,30,23,.9)}
+.radio{width:19px;height:19px;border-radius:50%;border:2px solid var(--chip-bd);flex-shrink:0;margin-top:2px;display:flex;align-items:center;justify-content:center}
+.opt.sel .radio{border-color:var(--accent)}
+.opt.sel .radio::after{content:"";width:9px;height:9px;border-radius:50%;background:var(--accent)}
+.opt .ot{font-size:13.5px;font-weight:700;color:var(--ink)}
+.opt .ot span{font-family:var(--font-mono);font-size:7.5px;color:var(--on-accent);background:var(--accent);border-radius:3px;letter-spacing:.1em;padding:2px 5px;vertical-align:2px;margin-left:7px}
+.opt .od{font-size:10.5px;color:var(--muted);line-height:1.5;margin-top:4px}
+.opt .onum{font-family:var(--font-mono);font-size:9px;color:var(--faint);margin-top:6px}
+.opt .onum b{color:var(--ink);font-weight:700}
+.setrow{display:flex;justify-content:space-between;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line)}
+.setrow:last-of-type{border-bottom:none}
+.setrow .st{font-size:13px;color:var(--ink);font-weight:600}
+.setrow .ss{font-size:10px;color:var(--faint);margin-top:2px}
+.setrow .sv{font-family:var(--font-mono);font-size:11px;color:var(--muted)}
+.srcrow{display:flex;align-items:center;gap:11px;padding:4px 2px;margin-bottom:2px}
+.srct{font-size:12px;color:var(--ink);font-weight:700}
+.srcs{font-size:9.5px;color:var(--faint);margin-top:2px;line-height:1.45}
+
+.sheet-foot{margin-top:30px;border-top:1px solid #35322C;padding-top:15px;font-family:var(--font-mono);font-size:8.5px;color:#6E6A5E;display:flex;justify-content:space-between;letter-spacing:.06em}
+</style>
+</head>
+<body>
+
+<div class="sheet-head">
+  <div>
+    <div class="wordmark">ear<em>·</em>worm</div>
+    <p>Audio flashcards for your Spotify library — hear a snippet, name the song, FSRS schedules the rematch. Riso-zine indie radio: warm paper in daylight, espresso at night, one tangerine accent spent on the single action. Spotify supplies the library; YouTube supplies the audio.</p>
+  </div>
+  <div class="meta"><b>ear·worm · comp 2026-11-15</b><br>SLEEVE light · STAGE dark<br>type: Bricolage Grotesque / Spline Sans / Space Mono<br>throwaway — nothing imports this</div>
+</div>
+
+<div class="rail">
+
+<!-- ============ FRAME 00 · THE SYSTEM ============ -->
+<div class="frame-col">
+  <div class="frame-label"><b>00</b> · The system — SLEEVE &amp; STAGE</div>
+  <div class="frame system stage grain">
+    <div class="sys-title">One accent,<br>spent on <em>the action.</em></div>
+    <p class="sys-sub">Warm paper and espresso, not white and blue-black. Meaning hues (again/hard/good/easy) exist only on the grading buttons; never as decoration.</p>
+
+    <div class="palettes">
+      <div class="palette sleeve" style="background:var(--panel);border:1px solid var(--line)">
+        <h3 style="color:#6F675A">Sleeve — light</h3>
+        <div class="swatch"><div class="chip" style="background:#F6F1E7"></div><code><b>#F6F1E7</b>bg / paper</code></div>
+        <div class="swatch"><div class="chip" style="background:#FFFDF6"></div><code><b>#FFFDF6</b>panel</code></div>
+        <div class="swatch"><div class="chip" style="background:#DED7C4"></div><code><b>#DED7C4</b>line</code></div>
+        <div class="swatch"><div class="chip" style="background:#221E17"></div><code><b>#221E17</b>ink</code></div>
+        <div class="swatch"><div class="chip" style="background:#6F675A"></div><code><b>#6F675A</b>muted · 5.6:1</code></div>
+        <div class="swatch"><div class="chip" style="background:#FF4F04"></div><code><b>#FF4F04</b>accent</code></div>
+        <div class="swatch"><div class="chip" style="background:linear-gradient(90deg,#C4432F 0 25%,#A87B1E 25% 50%,#1F7A46 50% 75%,#2F6FB4 75%)"></div><code><b>grade</b>again·hard·good·easy</code></div>
+      </div>
+      <div class="palette" style="background:#1F1A15;border:1px solid #352C23">
+        <h3 style="color:#A89888">Stage — dark</h3>
+        <div class="swatch"><div class="chip" style="background:#16110D"></div><code style="color:#A89888"><b style="color:#EFE7D9">#16110D</b>bg / espresso</code></div>
+        <div class="swatch"><div class="chip" style="background:#1F1A15"></div><code style="color:#A89888"><b style="color:#EFE7D9">#1F1A15</b>panel</code></div>
+        <div class="swatch"><div class="chip" style="background:#352C23"></div><code style="color:#A89888"><b style="color:#EFE7D9">#352C23</b>line</code></div>
+        <div class="swatch"><div class="chip" style="background:#EFE7D9"></div><code style="color:#A89888"><b style="color:#EFE7D9">#EFE7D9</b>ink</code></div>
+        <div class="swatch"><div class="chip" style="background:#A89888"></div><code style="color:#A89888"><b style="color:#EFE7D9">#A89888</b>muted · 6.3:1</code></div>
+        <div class="swatch"><div class="chip" style="background:#FF6A1F"></div><code style="color:#A89888"><b style="color:#EFE7D9">#FF6A1F</b>accent</code></div>
+        <div class="swatch"><div class="chip" style="background:linear-gradient(90deg,#E0604C 0 25%,#D9A441 25% 50%,#35C96E 50% 75%,#5EA7E0 75%)"></div><code style="color:#A89888"><b style="color:#EFE7D9">grade</b>again·hard·good·easy</code></div>
+      </div>
+    </div>
+
+    <div class="tspec" style="background:#1F1A15;border-color:#352C23">
+      <h4 style="color:#6E6256">Type scale — Chosen, not defaulted</h4>
+      <div class="t-row" style="border-color:#352C23"><span class="t-demo" style="font-family:var(--font-display);font-weight:800;font-size:44px;letter-spacing:-.03em;color:#EFE7D9">86 cards</span><span class="t-anno" style="color:#6E6256">Bricolage 800<br>display · 78/44/28</span></div>
+      <div class="t-row" style="border-color:#352C23"><span class="t-demo" style="font-family:var(--font-ui);font-weight:600;font-size:15px;color:#EFE7D9">Breezeblocks — alt-J</span><span class="t-anno" style="color:#6E6256">Spline Sans 600<br>body · 15/13</span></div>
+      <div class="t-row" style="border-color:#352C23"><span class="t-demo" style="font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#A89888">DUE NOW</span><span class="t-anno" style="color:#6E6256">Space Mono<br>tape labels · 8–10</span></div>
+    </div>
+
+    <div class="atoms" style="background:#1F1A15;border-color:#352C23">
+      <button class="a-btn" style="background:#FF6A1F;color:#200E02">Reveal</button>
+      <button class="a-ghost" style="color:#A89888">Skip</button>
+      <span class="pill" style="color:#FF6A1F;border-color:#3A3026">New · 3 of 86</span>
+      <div class="wave" style="margin-left:auto;height:22px"><i style="height:8px;background:#FF6A1F"></i><i style="height:16px;background:#FF6A1F"></i><i style="height:12px;background:#FF6A1F"></i><i style="height:20px;background:#FF6A1F"></i><i style="height:9px;background:#FF6A1F"></i><i style="height:15px;background:#FF6A1F"></i></div>
+    </div>
+
+    <ul class="principles">
+      <li><b>01</b> — warm paper &amp; espresso · never white, never blue-black</li>
+      <li><b>02</b> — tangerine is the only accent · grading hues only on grading</li>
+      <li><b>03</b> — ink grain + dashed tape labels = the fingerprint</li>
+      <li><b>04</b> — hard offset shadow in Sleeve · soft depth in Stage</li>
+      <li><b>05</b> — 4/8/16/24/32 rhythm · few sizes, big contrasts</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ============ FRAME 01 · LOGIN (sleeve) ============ -->
+<div class="frame-col">
+  <div class="frame-label"><b>01</b> · Login · SLEEVE</div>
+  <div class="frame phone sleeve grain">
+    <div class="status"><span>9:41</span>
+      <svg width="56" height="11" viewBox="0 0 56 11" fill="#221E17"><path d="M1 7h3v3H1zM7 5h3v5H7zM13 3h3v7h-3zM19 1h3v9h-3z"/><rect x="42" y="2" width="9" height="6" rx="1.4" fill="none" stroke="#221E17" stroke-opacity=".5"/><rect x="43.4" y="3.4" width="5.2" height="3.2" rx=".4"/></svg>
+    </div>
+    <div class="screen login">
+      <div class="collage">
+        <div class="album art-a"><span class="note" style="font-size:15px">♪</span></div>
+        <div class="album art-b"></div>
+        <div class="album art-c"><span class="note" style="font-size:15px">♪</span></div>
+        <div class="album art-f"></div>
+        <div class="album art-e"></div>
+        <div class="album art-c"></div>
+        <div class="album art-a"></div>
+        <div class="album art-b"><span class="note" style="font-size:15px">♪</span></div>
+      </div>
+      <h1>ear<em>·</em>worm</h1>
+      <p class="tagline">Your library, stuck<br>in your head.</p>
+      <div class="login-foot">
+        <button class="btn btn-primary">
+          <svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="#1F0D02" stroke-width="1.7" stroke-linecap="round"><path d="M2.4 7.6c5-1.5 10.2-.9 15 1.7M3.1 11c4.3-1.2 8.8-.8 13 1.5M4 14.3c3.4-.8 6.9-.5 10.2 1.2"/></svg>
+          Connect with Spotify
+        </button>
+        <p class="fineprint">Earworm reads your library — titles, artists, artwork, track IDs — and plays audio sourced from YouTube. Not affiliated with or endorsed by Spotify AB or Google LLC. Your review history never leaves your device.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ FRAME 02 · DECK OVERVIEW (stage) ============ -->
+<div class="frame-col">
+  <div class="frame-label"><b>02</b> · Deck overview · STAGE</div>
+  <div class="frame phone stage grain">
+    <div class="status"><span>9:41</span>
+      <svg width="56" height="11" viewBox="0 0 56 11" fill="#EFE7D9"><path d="M1 7h3v3H1zM7 5h3v5H7zM13 3h3v7h-3zM19 1h3v9h-3z"/><rect x="42" y="2" width="9" height="6" rx="1.4" fill="none" stroke="#EFE7D9" stroke-opacity=".5"/><rect x="43.4" y="3.4" width="5.2" height="3.2" rx=".4"/></svg>
+    </div>
+    <div class="screen">
+      <div class="topbar">
+        <div class="hello">SUNDAY EVENING<b>Good to see you.</b></div>
+        <div class="avatar">SK</div>
+      </div>
+      <div class="due-hero">
+        <div class="n">86<small> cards due</small></div>
+        <div class="sub"><b>≈ 12 min</b> at your pace · 1,838 songs tracked</div>
+      </div>
+      <div class="decks">
+        <div class="deck"><div class="dl">New</div><div class="dc">1,240</div><div class="ds">never heard</div></div>
+        <div class="deck due"><div class="dl">Again</div><div class="dc">86</div><div class="ds">due now</div></div>
+        <div class="deck"><div class="dl">Good</div><div class="dc">312</div><div class="ds">interval ≥ 30d</div></div>
+      </div>
+      <div class="duet">
+        <div class="duet-sec"><span class="sec-t">Due today</span><span class="link">Study all →</span></div>
+        <div class="rowd"><div class="album art-a"></div><div><div class="t">Midnight City</div><div class="a">M83</div></div><span class="chip now">NOW</span></div>
+        <div class="rowd"><div class="album art-c"></div><div><div class="t">Breezeblocks</div><div class="a">alt-J</div></div><span class="chip now">NOW</span></div>
+        <div class="rowd"><div class="album art-b"></div><div><div class="t">The Less I Know The Better</div><div class="a">Tame Impala</div></div><span class="chip">2H</span></div>
+        <div class="rowd"><div class="album art-f"></div><div><div class="t">Get Lucky</div><div class="a">Daft Punk</div></div><span class="chip">5H</span></div>
+      </div>
+      <div class="scale-note">
+        <span class="caption" style="color:var(--faint)">LIST VIRTUALIZED — 1,240 ROWS</span>
+        <span class="caption" style="color:var(--faint)">SYNCED 2H AGO</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ FRAME 03 · REVIEW / LISTENING (sleeve) ============ -->
+<div class="frame-col">
+  <div class="frame-label"><b>03</b> · Review — listening · SLEEVE</div>
+  <div class="frame phone sleeve grain">
+    <div class="status"><span>9:41</span>
+      <svg width="56" height="11" viewBox="0 0 56 11" fill="#221E17"><path d="M1 7h3v3H1zM7 5h3v5H7zM13 3h3v7h-3zM19 1h3v9h-3z"/><rect x="42" y="2" width="9" height="6" rx="1.4" fill="none" stroke="#221E17" stroke-opacity=".5"/><rect x="43.4" y="3.4" width="5.2" height="3.2" rx=".4"/></svg>
+    </div>
+    <div class="screen">
+      <div class="review-top">
+        <button class="x" aria-label="End session">×</button>
+        <span class="pill">New · 3 of 86</span>
+        <span class="streak">STREAK 12</span>
+      </div>
+      <div class="pbar"><i></i></div>
+      <p class="hint">Snippet 2 of this track</p>
+      <div class="album art-a big-art"><span class="note" style="font-size:20px">♪</span></div>
+      <div class="play">
+        <button class="playbtn" aria-label="Replay snippet">
+          <svg width="27" height="27" viewBox="0 0 30 30"><path d="M10 6.5v17c0 1.2 1.35 1.9 2.3 1.18l12.4-8.5a1.4 1.4 0 0 0 0-2.36L12.3 5.32A1.4 1.4 0 0 0 10 6.5z" fill="#1F0D02"/></svg>
+        </button>
+      </div>
+      <div class="wave">
+        <i style="height:8px"></i><i style="height:16px"></i><i style="height:24px"></i><i style="height:12px"></i><i style="height:28px"></i><i style="height:18px"></i><i style="height:9px"></i><i style="height:22px"></i><i style="height:14px"></i><i style="height:27px"></i><i style="height:10px"></i><i style="height:19px"></i><i style="height:7px"></i><i style="height:15px"></i><i style="height:23px"></i>
+      </div>
+      <div class="time">0:07 / 0:15</div>
+      <div class="q">
+        <div class="big">What’s this song?</div>
+        <div class="small">REVEAL WHEN READY</div>
+      </div>
+      <div class="review-foot">
+        <button class="btn btn-primary">Reveal the song</button>
+        <button class="btn btn-ghost">Skip this one</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ FRAME 04 · REVIEW / REVEAL & GRADE (stage) ============ -->
+<div class="frame-col">
+  <div class="frame-label"><b>04</b> · Review — reveal &amp; grade · STAGE</div>
+  <div class="frame phone stage grain">
+    <div class="status"><span>9:41</span>
+      <svg width="56" height="11" viewBox="0 0 56 11" fill="#EFE7D9"><path d="M1 7h3v3H1zM7 5h3v5H7zM13 3h3v7h-3zM19 1h3v9h-3z"/><rect x="42" y="2" width="9" height="6" rx="1.4" fill="none" stroke="#EFE7D9" stroke-opacity=".5"/><rect x="43.4" y="3.4" width="5.2" height="3.2" rx=".4"/></svg>
+    </div>
+    <div class="screen">
+      <div class="review-top">
+        <button class="x" aria-label="End session">×</button>
+        <span class="pill">New · 3 of 86</span>
+        <span class="streak">STREAK 12</span>
+      </div>
+      <div class="pbar"><i></i></div>
+      <div class="album art-a reveal-art"></div>
+      <div class="answer">
+        <h2>Midnight City</h2>
+        <p>M83 — Hurry Up, We’re Dreaming</p>
+        <div class="src">Audio via YouTube · clip 0:07</div>
+      </div>
+      <div class="grade">
+        <button class="gbtn g-again"><span class="gl">Again</span><span class="gi">6M</span></button>
+        <button class="gbtn g-hard"><span class="gl">Hard</span><span class="gi">1D</span></button>
+        <button class="gbtn g-good"><span class="gl">Good</span><span class="gi">4D</span></button>
+        <button class="gbtn g-easy"><span class="gl">Easy</span><span class="gi">2W</span></button>
+      </div>
+      <div class="reps">HEARD 3× · FSRS INTERVAL ON EACH BUTTON</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ FRAME 05 · SETTINGS / SEGMENTS (sleeve) ============ -->
+<div class="frame-col">
+  <div class="frame-label"><b>05</b> · Settings — segments · SLEEVE</div>
+  <div class="frame phone sleeve grain">
+    <div class="status"><span>9:41</span>
+      <svg width="56" height="11" viewBox="0 0 56 11" fill="#221E17"><path d="M1 7h3v3H1zM7 5h3v5H7zM13 3h3v7h-3zM19 1h3v9h-3z"/><rect x="42" y="2" width="9" height="6" rx="1.4" fill="none" stroke="#221E17" stroke-opacity=".5"/><rect x="43.4" y="3.4" width="5.2" height="3.2" rx=".4"/></svg>
+    </div>
+    <div class="screen settings">
+      <h1>Segments</h1>
+      <p class="set-sub">How many flashcards your library becomes.</p>
+
+      <div class="sec-h">Audio source</div>
+      <div class="srcrow">
+        <svg width="26" height="18" viewBox="0 0 26 18"><rect x=".5" y=".5" width="25" height="17" rx="4.5" fill="#221E17"/><path d="M10.6 5.2v7.6l6.3-3.8z" fill="#F6F1E7"/></svg>
+        <div>
+          <div class="srct">YouTube · best match</div>
+          <div class="srcs">auto-search “artist + title” · falls back to Spotify 30s preview</div>
+        </div>
+      </div>
+
+      <div class="sec-h">Segments per song</div>
+      <div class="opt sel">
+        <div class="radio"></div>
+        <div>
+          <div class="ot">One per song <span>REC</span></div>
+          <div class="od">A single random 15s slice per track. Slow, steady, no two reviews alike.</div>
+          <div class="onum">→ <b>1,240 cards</b> from your library</div>
+        </div>
+      </div>
+      <div class="opt">
+        <div class="radio"></div>
+        <div>
+          <div class="ot">All segments</div>
+          <div class="od">Every ~10s slice of every track. Full coverage, heavier daily load, faster mastery per song.</div>
+          <div class="onum">→ <b>6,980 cards</b> from your library</div>
+        </div>
+      </div>
+
+      <div class="sec-h">Session</div>
+      <div class="setrow"><div><div class="st">Daily goal</div><div class="ss">cards per day</div></div><div class="sv">20</div></div>
+      <div class="setrow"><div><div class="st">Snippet length</div><div class="ss">seconds of audio per card</div></div><div class="sv">15s</div></div>
+
+      <p class="caption" style="margin-top:12px;padding:0 2px">Counts recompute live · switching strategy keeps grading history</p>
+    </div>
+  </div>
+</div>
+
+</div><!-- /rail -->
+
+<div class="sheet-foot">
+  <span>EARWORM · COMP 2026-11-15 · THROWAWAY</span>
+  <span>UNDO: DELETE docs/mocks/2026-11-15-spotify-memorizer/</span>
+</div>
+
+</body>
+</html>
