@@ -8,6 +8,19 @@ export interface LyricResult {
 
 const LRCLIB = 'https://lrclib.net/api';
 const HEADERS = { Accept: 'application/json', 'User-Agent': 'earworm (https://github.com/stussysenik/earworm)' };
+const FETCH_TIMEOUT_MS = 8_000;
+
+// A hung fetch must never wedge the reveal screen — abort after 8s; RN's fetch
+// honors AbortController on this stack.
+async function fetchJson(url: string): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  try {
+    return await fetch(url, { headers: HEADERS, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 // Free, no key. /get with a duration window is strict; fall back to search when it misses.
 export async function fetchLyrics(
@@ -24,12 +37,11 @@ export async function fetchLyrics(
       `&artist_name=${encodeURIComponent(primaryArtist)}` +
       `&album_name=${encodeURIComponent(album)}` +
       `&duration=${Math.round(durationMs / 1000)}`;
-    const res = await fetch(url, { headers: HEADERS });
+    const res = await fetchJson(url);
     if (res.ok) return readBody(await res.json());
 
-    const search = await fetch(
+    const search = await fetchJson(
       `${LRCLIB}/search?q=${encodeURIComponent(`${cleanTitle} ${primaryArtist}`)}`,
-      { headers: HEADERS },
     );
     if (search.ok) {
       const candidates = (await search.json()) as Array<{

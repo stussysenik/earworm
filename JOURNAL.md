@@ -275,3 +275,31 @@ Append-only. A changed mind is a new entry marking the old one superseded.
   Chrome; live clicks + console clean via chrome-devtools MCP.
 - NOT production code. Production moves only on the owner's approval of these
   screens; lyrics-as-prompt and interval previews are not in the app yet.
+
+## 2026-11-16 — Lyrics mode in the loop + synced-transcript lyrics
+
+- **LYRICS MODE ships as a prompt change, never a second database.** REVEAL is
+  unchanged end-to-end: same fsrs_cards row, same ts-fsrs scheduling, grade
+  buttons (AGAIN/HARD/GOOD/EASY) already carried per-grade `previewSchedule`
+  intervals (`packages/core/src/fsrs.ts`, request_retention 0.9, fuzz off) —
+  this session added nothing to the scheduler, only surfaced lyrics into listen.
+- **Prompt line** is deterministic per card (`pickPromptLine(plain,
+  track_id:segment_index)` — FNV-1a, skips <12-char filler and [Section]
+  headers, core-side `lyrics.ts`, 9 new vitest cases, 38/38 green).
+- **Mode persisted** in meta (`review.mode`); toggle pill under the header in
+  both listen and reveal. LYRICS UNAVAILABLE card (instrumental/miss) falls
+  back to SONG ID — the card never goes dead.
+- **Track screen renders syncedLyrics** with timestamps you can tap: each row
+  opens the pinned YouTube video at `&t=<second>s`. PLAIN text remains the
+  fallback; instrumental/miss paths unchanged. LRCLIB line is fetched lazily
+  via the same enrichment cache (online now, cached forever, 7-day miss TTL).
+- **LRCLIB chain is the whole lyrics pipeline.** Genius has no lyrics endpoint
+  (verified — songs API returns release date/writers/producers/description
+  only); Musixmatch free tier is 30%-of-text, rejected; the SQLite dump is not
+  a phone feature. Genuine-zero-hit tracks in the owner's library (MIDNIGHT
+  TRIP, heart beat) render "Not in LRCLIB" — the corpus is incomplete, the UI
+  says so honestly.
+- **Live API proof (curl):** deaf note → synced lyrics (0:06 "Yeah, yeah…");
+  track screen transcript will deep-link those exact seconds. NOT verified:
+  the listen screen on the phone — CoreDevice 1011 again, so LYRICS MODE and
+  the transcript have never been seen on the device.

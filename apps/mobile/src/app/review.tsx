@@ -9,11 +9,13 @@ import {
   recordReview,
   getDueCards,
   getSegmentStrategy,
+  getSetting,
+  setSetting,
   getSnippetSeconds,
   flagAudioMatch,
   type DueRow,
 } from '@/lib/db';
-import { previewSchedule, type Grade } from '@earworm/core';
+import { pickPromptLine, previewSchedule, type Grade } from '@earworm/core';
 import { A11yPressable } from '@/components/A11yPressable';
 import { MysteryArtwork, TrackArtwork } from '@/components/TrackArtwork';
 import { Waveform } from '@/components/Waveform';
@@ -55,6 +57,11 @@ export default function ReviewScreen() {
   const boundPlayer = useRef<typeof player | null>(null);
   const [enrichment, setEnrichment] = useState<EnrichmentRow | null>(null);
   const [lyricsOpen, setLyricsOpen] = useState(false);
+  const [mode, setMode] = useState<'id' | 'lyrics'>(() =>
+    getSetting('review.mode', 'id') === 'lyrics' ? 'lyrics' : 'id',
+  );
+  const [lyricStatus, setLyricStatus] = useState<'loading' | 'ready' | 'miss'>('loading');
+  const [promptLine, setPromptLine] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const current = queue[index] ?? null;
@@ -71,6 +78,8 @@ export default function ReviewScreen() {
     setPreviewUrl(null);
     setEnrichment(null);
     setLyricsOpen(false);
+    setLyricStatus('loading');
+    setPromptLine(null);
     resolveAudio(current.track_id, current.title, current.artist, current.duration_ms).then(
       (resolved) => {
         setAudio(resolved);
@@ -79,6 +88,38 @@ export default function ReviewScreen() {
     );
     getDemoAudioUri(`${current.track_id}:${current.segment_index}`).then(setDemoUri);
   }, [current?.track_id, current?.segment_index]);
+
+  useEffect(() => {
+    if (mode !== 'lyrics' || phase !== 'listen' || !current) return;
+    let cancelled = false;
+    ensureEnrichment({
+      trackId: current.track_id,
+      title: current.title,
+      artist: current.artist,
+      album: current.album,
+      durationMs: current.duration_ms,
+    }).then((row) => {
+      if (cancelled) return;
+      if (row?.lyrics_plain && row.instrumental !== 1) {
+        setPromptLine(pickPromptLine(row.lyrics_plain, `${current.track_id}:${current.segment_index}`));
+        setLyricStatus('ready');
+      } else {
+        setLyricStatus('miss');
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, phase, current?.track_id, current?.segment_index]);
+
+  const toggleMode = useCallback(() => {
+    setMode((value) => {
+      const next = value === 'lyrics' ? 'id' : 'lyrics';
+      setSetting('review.mode', next);
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     if (phase !== 'revealed' || !current) return;
@@ -277,9 +318,61 @@ export default function ReviewScreen() {
         </A11yPressable>
       </View>
 
-      <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.xl, flex: 1 }}>
+      <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.lg, flex: 1 }}>
         <View style={{ alignItems: 'center' }}>
-          {phase === 'listen' ? (
+          <A11yPressable
+            label="Toggle lyrics mode"
+            onPress={toggleMode}
+            style={{
+              marginBottom: spacing.md,
+              paddingVertical: 5,
+              paddingHorizontal: spacing.md,
+              borderRadius: radius.sm,
+              borderWidth: 1,
+              borderColor: t.line,
+            }}
+          >
+            <Text style={{ color: t.faint, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 1.4 }}>
+              MODE · {mode === 'lyrics' ? 'LYRICS' : 'SONG ID'}
+            </Text>
+          </A11yPressable>
+          {phase === 'listen' && mode === 'lyrics' && lyricStatus === 'ready' ? (
+            <View style={{ alignItems: 'center', paddingHorizontal: spacing.sm }}>
+              <Text
+                style={{
+                  color: t.faint,
+                  fontSize: 9,
+                  fontFamily: 'Menlo',
+                  letterSpacing: 2.4,
+                }}
+              >
+                NAME THE SONG FROM THE LINE
+              </Text>
+              <Text
+                style={{
+                  color: t.ink,
+                  fontSize: 19,
+                  lineHeight: 30,
+                  fontWeight: '600',
+                  textAlign: 'center',
+                  marginTop: spacing.md,
+                }}
+              >
+                “{promptLine}”
+              </Text>
+              <Text
+                style={{
+                  color: t.faint,
+                  fontSize: 8,
+                  fontFamily: 'Menlo',
+                  letterSpacing: 2,
+                  marginTop: spacing.md,
+                }}
+              >
+                CACHED LYRICS · LRCLIB
+              </Text>
+            </View>
+          ) : phase === 'listen' ? (
             <MysteryArtwork size={120} />
           ) : (
             <TrackArtwork title={current.title} artworkUrl={current.artwork_url} size={120} />
@@ -297,6 +390,11 @@ export default function ReviewScreen() {
           >
             {phase === 'listen' ? 'Unknown track' : current.title}
           </Text>
+          {phase === 'listen' && mode === 'lyrics' && lyricStatus === 'miss' ? (
+            <Text style={{ color: t.faint, fontSize: 9, fontFamily: 'Menlo', letterSpacing: 1.6, marginTop: 6 }}>
+              LYRICS UNAVAILABLE · SONG ID
+            </Text>
+          ) : null}
           {phase === 'revealed' && (
             <>
               <Text style={{ color: t.muted, fontSize: 15, marginTop: 4 }}>

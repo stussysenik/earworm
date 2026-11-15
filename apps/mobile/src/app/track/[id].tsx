@@ -10,6 +10,7 @@ import { getTrack, nextReviewFor, type LibraryTrack } from '@/lib/library';
 import { formatDate, formatDuration } from '@/lib/format';
 import { getDemoAudioUri } from '@/lib/demoAudio';
 import { PREVIEW_SECONDS, parseYouTubeInput, resolveAudio } from '@/lib/audio';
+import { formatTimestamp, parseSyncedLyrics } from '@earworm/core';
 import { getAudioMatch, setAudioMatch, type EnrichmentRow } from '@/lib/db';
 import { ensureEnrichment } from '@/lib/enrichment';
 import { useTokens } from '@/theme';
@@ -32,6 +33,8 @@ export default function TrackScreen() {
   const [linkError, setLinkError] = useState<string | null>(null);
   const [enrichment, setEnrichment] = useState<EnrichmentRow | null>(null);
   const [lyricsOpen, setLyricsOpen] = useState(false);
+  const syncedLines = useRef<ReturnType<typeof parseSyncedLyrics> | null>(null);
+  syncedLines.current = enrichment?.lyrics_synced ? parseSyncedLyrics(enrichment.lyrics_synced) : null;
 
   const uri = previewUrl ?? demoUri;
   const player = useAudioPlayer(uri ? { uri } : null);
@@ -357,6 +360,40 @@ export default function TrackScreen() {
             <>
               {enrichment?.instrumental === 1 ? (
                 <Text style={{ color: t.muted, fontSize: 13 }}>Instrumental — no lyrics.</Text>
+              ) : enrichment?.lyrics_synced && syncedLines.current?.length ? (
+                <View style={{ maxHeight: 380 }}>
+                  <ScrollView keyboardShouldPersistTaps="handled">
+                    {syncedLines.current.slice(0, 120).map((line, index) => (
+                      <A11yPressable
+                        key={index}
+                        label={`At ${formatTimestamp(line.timeMs)}: ${line.text}`}
+                        onPress={() =>
+                          videoId &&
+                          Linking.openURL(
+                            `https://www.youtube.com/watch?v=${videoId}&t=${Math.floor(line.timeMs / 1000)}s`,
+                          )
+                        }
+                        style={{ flexDirection: 'row', gap: spacing.md, paddingVertical: 3 }}
+                        disabled={!videoId}
+                      >
+                        <Text
+                          style={{
+                            color: t.accent,
+                            fontFamily: 'Menlo',
+                            fontSize: 11,
+                            lineHeight: 22,
+                            width: 34,
+                          }}
+                        >
+                          {formatTimestamp(line.timeMs)}
+                        </Text>
+                        <Text style={{ color: t.ink, fontSize: 14, lineHeight: 22, flex: 1 }}>
+                          {line.text}
+                        </Text>
+                      </A11yPressable>
+                    ))}
+                  </ScrollView>
+                </View>
               ) : enrichment?.lyrics_plain ? (
                 <View style={{ maxHeight: 380 }}>
                   <ScrollView keyboardShouldPersistTaps="handled">
