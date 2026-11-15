@@ -34,11 +34,17 @@ in confusing ways while a VPN is up.
 **Requirement:** the device is reachable by Xcode's transport, not just by USB.
 
 ```bash
+ioreg -p IOUSB -w0 | grep -i iphone      # a node must exist before anything else
 xcrun devicectl list devices | grep "$DEVICE"
 xcrun xcdevice list | grep -A3 "$UDID"   # want interface "usb"
 ```
 
 PASS: `State = connected`.
+FAIL: **no `ioreg` node** → the link is power-only, and no trust prompt can ever
+appear: charging proves the power pins and nothing else. Swap to the data cable
+that worked before, plug straight into the Mac (not the dock, not the Studio
+Display), keep the phone unlocked, re-run. Still nothing → System Settings →
+Privacy & Security → *Allow accessories to connect* → "Ask for new accessories".
 FAIL: `available (pairing)` → tap Trust on the unlocked phone.
 `unavailable` → G0 first, then unlock and replug; then reboot the phone;
 then `sudo pkill -f usbmuxd` and replug.

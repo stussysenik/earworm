@@ -117,3 +117,15 @@ Append-only. A changed mind is a new entry marking the old one superseded.
 - The allowlist hypothesis in the entry above is superseded. The `fetchProfile`
   change that appends `error.message` is what turned this into a one-command
   diagnosis instead of a dashboard hunt.
+
+## 2026-11-15 — G1 now starts at the USB node
+
+- G1 tested `devicectl` first, which reports `unavailable` for a phone that is
+  merely charging — a misleading failure. Gate now opens with
+  `ioreg -p IOUSB -w0 | grep -i iphone`: no node means a power-only link
+  (charge-only cable, dock or Studio Display port, macOS accessory permission),
+  and no trust prompt can appear until that node exists.
+- Also fixed the env trap found the same hour: `.env.local` at the repo root is
+  **not** read by Metro — `apps/mobile/.env.local` is. Updating the root file
+  alone silently keeps the old `EXPO_PUBLIC_SPOTIFY_CLIENT_ID` in the bundle.
+- Undo: revert this commit.
