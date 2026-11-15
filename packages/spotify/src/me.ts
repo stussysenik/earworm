@@ -17,7 +17,14 @@ export async function fetchProfile(
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   if (!res.ok) {
-    throw new SpotifyApiError(`GET /v1/me → ${res.status}`, res.status);
+    // Spotify states the real reason in the body (dev-mode allowlist, missing
+    // scopes). Surface it; a bare status turns every 403 into a mystery.
+    const detail = (await res.json().catch(() => null)) as
+      | { error?: { message?: unknown } }
+      | null;
+    const reason = detail?.error?.message;
+    const suffix = typeof reason === 'string' && reason ? `: ${reason}` : '';
+    throw new SpotifyApiError(`GET /v1/me → ${res.status}${suffix}`, res.status);
   }
   const body = (await res.json()) as { id?: unknown; display_name?: unknown };
   if (typeof body.id !== 'string' || body.id.length === 0) {

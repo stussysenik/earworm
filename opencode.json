@@ -1,0 +1,43 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "expo": {
+      "type": "remote",
+      "url": "https://mcp.expo.dev/mcp",
+      "enabled": true
+    },
+    "expo-local": {
+      "type": "local",
+      "command": [
+        "node",
+        "/Users/s3nik/Desktop/earworm/apps/mobile/node_modules/expo-mcp/bin/expo-mcp.mjs",
+        "--root",
+        "/Users/s3nik/Desktop/earworm/apps/mobile",
+        "--dev-server-url",
+        "http://localhost:8081"
+      ],
+      "enabled": true
+    },
+    "context7": {
+      "type": "remote",
+      "url": "https://mcp.context7.com/mcp",
+      "enabled": true
+    },
+    "chrome-devtools": {
+      "type": "local",
+      "command": [
+        "npx",
+        "-y",
+        "chrome-devtools-mcp@1.13.0",
+        "--no-usage-statistics",
+        "--isolated"
+      ],
+      "enabled": true
+    },
+    "maestro": {
+      "type": "local",
+      "command": ["/Users/s3nik/.maestro/bin/maestro", "mcp"],
+      "enabled": true
+    }
+  }
+}

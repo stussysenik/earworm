@@ -144,6 +144,17 @@ describe('fetchProfile', () => {
     await expect(fetchProfile(fetchImpl, 'at')).rejects.toMatchObject({ status: 401 });
   });
 
+  it('carries Spotify’s stated reason into the error message', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(403, {
+        error: { status: 403, message: 'User not registered in the Developer Dashboard' },
+      }),
+    ) as unknown as typeof fetch;
+    await expect(fetchProfile(fetchImpl, 'at')).rejects.toThrow(
+      'GET /v1/me → 403: User not registered in the Developer Dashboard',
+    );
+  });
+
   it('throws SpotifyApiError when id is missing from the payload', async () => {
     const fetchImpl = vi.fn(async () =>
       jsonResponse(200, { display_name: 'No Id' }),

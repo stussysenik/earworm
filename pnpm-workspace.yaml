@@ -5,3 +5,8 @@ packages:
 # resolve platform binaries without it.
 allowBuilds:
   esbuild: false
+# Lockfile pinned electron-to-chromium@1.5.486 (published 2026-11-14T23:02Z),
+# inside pnpm's minimumReleaseAge cutoff. Scoped override drops it to the
+# previous release (1.5.485, 2026-11-13) that satisfies the cutoff.
+overrides:
+  electron-to-chromium@^1.5.464: 1.5.485

@@ -23,6 +23,12 @@ npx expo install --fix      # fix incompatible package versions
 
 Run lint and typecheck before declaring any task done.
 
+## Physical device builds
+
+If `npx expo run:ios --device` reports no matching destination, check for an
+active VPN before touching Xcode or signing. Full triage ladder, signing facts
+and the free-team limits: `docs/ios-device-build.md`.
+
 ## Navigation & Routing
 
 - Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
