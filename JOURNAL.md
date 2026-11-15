@@ -85,3 +85,35 @@ Append-only. A changed mind is a new entry marking the old one superseded.
 - Other-computer setup: clone → `pnpm install` → recreate `apps/mobile/.env.local` with EXPO_PUBLIC_SPOTIFY_CLIENT_ID (env never travels via git; CLIENT_SECRET stays out of the app directory) → `pnpm dev`. Spotify sign-in still requires a dev build (Expo Go cannot own earworm://); demo mode works immediately. iOS 18.6 simulator dev build path needs no SDK download.
 - Known consequence: `apps/mobile/ios` was generated locally by prebuild and is gitignored — a fresh clone recreates it via `npx expo run:ios`/prebuild, which is the intended flow.
 - Undo: `gh repo delete stussysenik/earworm`; local `main` unaffected.
+
+## 2026-11-15 — Device build unblocked: VPN, not Xcode
+
+- Symptom chain the owner hit: `xcodebuild` → "Unable to find a destination matching id=00008130-000A60513AD1001C"; `devicectl` → `unavailable`; no trust prompt; `devicectl manage pair` → CoreDeviceError 4000. Metro was healthy the whole time (iOS bundle, 1616 modules, 0 errors), so this was never a JS or RN-version mismatch.
+- Root cause: **Mullvad connected** (default route `utun9`, relay us-chi-wg-307) with local-network traffic blocked. Evidence: `senik.coredevice.local` would not resolve, `ping 172.20.10.1` (hotspot gateway) 100% loss, iPhone USB NCM link (`en11`, "iPhone USB") down. `mullvad disconnect` → device `available (pairing)`, gateway 4.1 ms, trust prompt appeared, pairing completed. No reset, no cable swap, no Xcode reinstall was ever needed.
+- Signing red herring: the certificate CN suffix `(Q7M42X7722)` is not a team ID. The actual free personal team is `95MF6RX2GK` (`OU=`, `isFreeProvisioningTeam = 1`). `ios.appleTeamId` pinned in `app.json`; `ios/` is gitignored CNG output and was patched locally only to avoid a full prebuild + pod reinstall — a clean prebuild reproduces the same project from `app.json`.
+- Free-team constraints accepted, none blocking: 7-day profile expiry, 3 apps, 10 App IDs/week, no push/associated domains/App Groups/TestFlight. `earworm.entitlements` is an empty dict; background audio is a plist key, Spotify uses the `earworm://` scheme.
+- Recorded as `docs/ios-device-build.md` (root cause table, ordered triage ladder, signing facts) with a pointer from `apps/mobile/AGENTS.md`. Not added to ULTIMATE.md: its §15 puts device/tool quirks in per-device docs, not the global mandate, and §12 makes that file owner-controlled.
+- Undo: delete `docs/ios-device-build.md` and this entry's pointer paragraph; revert `ios.appleTeamId` in `apps/mobile/app.json`.
+
+## 2026-11-15 — Device run made deterministic (signing gates + 403 visibility)
+
+- The missing signing requirement was **`CODE_SIGN_STYLE = Automatic`** in the generated project. Expo passes `-allowProvisioningUpdates -allowProvisioningDeviceRegistration`, but Xcode still refuses with "Automatic signing is disabled" when the style is unset, so no profile can be minted. Fixed durably by `apps/mobile/plugins/withAutomaticSigning.js` (sets it for app + extension targets by bundle id, registered in `app.json`); the current `ios/` was patched in place to avoid a full prebuild + pod cycle.
+- Profile failure explained: the cached wildcard `iOS Team Provisioning Profile: *` (expires 2027-03-24) listed three certificates, none matching the only keychain identity (`0B592271…`). Deleting the stale profile and building with provisioning updates produced `iOS Team Provisioning Profile: app.earworm.mobile` (expires 2027-11-15) that matches the identity.
+- `ios.appleTeamId` had disappeared from `app.json` during the run:ios cycles — restored to `95MF6RX2GK` (the certificate's `OU=`; `Q7M42X7722` in the CN is a certificate id, not a team). Without it a clean prebuild loses the team and G2 fails again.
+- `docs/ios-device-build.md` rewritten as an eight-gate runbook (G0 host network → G8 first frame), each gate a requirement + one command + PASS line + exact fix, in dependency order, plus the direct install/launch path that skips the rebuild.
+- Spotify `GET /v1/me → 403` on device with a valid user token (PKCE, scope `user-library-read`). The error dropped Spotify's stated reason; `fetchProfile` now appends `error.message` from the body (test added, 15/15 pass, typecheck clean). Prime suspect is Development Mode's user allowlist — unresolved pending the message from the device.
+- Undo: revert `packages/spotify/src/me.ts` + test, delete `apps/mobile/plugins/withAutomaticSigning.js` and its `app.json` plugin entry, revert the `docs/ios-device-build.md` rewrite.
+
+## 2026-11-15 — Spotify 403 root-caused: app owner needs Premium
+
+- `GET /v1/me → 403` on device was **not** the Development Mode allowlist.
+  Reproduced from the Mac with the repo's own client id and secret: the token
+  mints fine, then `/v1/search` and `/v1/me` both return `403 Active premium
+  subscription required for the owner of the app`. Since late 2025 Spotify
+  requires the account that created the app to hold an active Premium
+  subscription; the end user's plan is irrelevant.
+- The block is app-level and precedes auth and scopes, so no code path can work
+  around it. `EXPO_PUBLIC_SPOTIFY_CLIENT_ID` must come from a Premium-owned app.
+- The allowlist hypothesis in the entry above is superseded. The `fetchProfile`
+  change that appends `error.message` is what turned this into a one-command
+  diagnosis instead of a dashboard hunt.
