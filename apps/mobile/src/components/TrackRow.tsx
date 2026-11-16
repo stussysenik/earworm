@@ -35,10 +35,10 @@ export function TrackRow({ item }: { item: LibraryTrack }) {
         </Text>
       </View>
       <View style={{ alignItems: 'flex-end' }}>
-        <Text style={{ color: t.faint, fontSize: 10, fontFamily: 'Menlo' }}>
+        <Text style={{ color: t.faint, fontSize: 10 }}>
           {formatDate(item.addedAt)}
         </Text>
-        <Text style={{ color: t.faint, fontSize: 10, fontFamily: 'Menlo', marginTop: 3 }}>
+        <Text style={{ color: t.faint, fontSize: 10, marginTop: 3 }}>
           {formatDuration(item.durationMs)}
         </Text>
       </View>

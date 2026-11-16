@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
 import { Text, View } from 'react-native';
+import { radius } from '@earworm/ui';
 import { useTokens } from '@/theme';
 
 interface Props {
@@ -8,15 +9,16 @@ interface Props {
   size?: number;
 }
 
-// Real cover when Spotify gave us one; the riso tile is the fallback so a
-// missing image never leaves a hole in the row.
+// Real cover when Spotify gave us one; a quiet initials square otherwise.
+// Monochrome by rule — a generated hue would be decoration, not state.
 export function TrackArtwork({ title, artworkUrl, size = 48 }: Props) {
   const t = useTokens();
+  const corner = size >= 96 ? radius.lg : radius.sm;
   if (artworkUrl) {
     return (
       <Image
         source={{ uri: artworkUrl }}
-        style={{ width: size, height: size, borderRadius: size >= 96 ? 16 : 10 }}
+        style={{ width: size, height: size, borderRadius: corner }}
         contentFit="cover"
         transition={120}
         cachePolicy="memory-disk"
@@ -24,29 +26,22 @@ export function TrackArtwork({ title, artworkUrl, size = 48 }: Props) {
       />
     );
   }
-  const hue = hashString(title) % 360;
-  const initials = initialsOf(title);
   return (
     <View
       accessible={false}
       style={{
         width: size,
         height: size,
-        borderRadius: size >= 96 ? 16 : 10,
+        borderRadius: corner,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: `hsl(${hue} 45% 32%)`,
+        backgroundColor: t.panel2,
+        borderWidth: 1,
+        borderColor: t.line,
       }}
     >
-      <Text
-        style={{
-          color: '#F8F4EA',
-          fontWeight: '800',
-          fontSize: size * 0.36,
-          letterSpacing: 0.5,
-        }}
-      >
-        {initials}
+      <Text style={{ color: t.muted, fontWeight: '500', fontSize: size * 0.34 }}>
+        {initialsOf(title)}
       </Text>
     </View>
   );
@@ -60,7 +55,7 @@ export function MysteryArtwork({ size = 48 }: { size?: number }) {
       style={{
         width: size,
         height: size,
-        borderRadius: 12,
+        borderRadius: radius.md,
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: t.panel2,
@@ -68,18 +63,9 @@ export function MysteryArtwork({ size = 48 }: { size?: number }) {
         borderColor: t.line,
       }}
     >
-      <Text style={{ color: t.muted, fontWeight: '800', fontSize: size * 0.4 }}>?</Text>
+      <Text style={{ color: t.muted, fontWeight: '300', fontSize: size * 0.4 }}>?</Text>
     </View>
   );
-}
-
-function hashString(input: string): number {
-  let hash = 2166136261;
-  for (let i = 0; i < input.length; i += 1) {
-    hash ^= input.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return Math.abs(hash);
 }
 
 function initialsOf(title: string): string {
