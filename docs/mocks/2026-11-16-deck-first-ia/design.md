@@ -70,10 +70,15 @@ Implemented in `apps/mobile` in seven slices; see
   (`npx expo export --platform ios`).
 - Not green: `expo lint` was newly configured and surfaces 25 pre-existing
   React-hook errors plus 36 warnings in older files. No claim of a clean lint.
-- Not proven: rendered tab order in a running app. Web export fails on an
-  existing `expo-sqlite` wasm resolution problem, and no simulator or phone is
-  attached. The order is stored and normalized and the bar renders from it,
-  but the pixels have not been watched.
+- Proven 2026-11-16: rendered tab order in a running app. A simulator pass
+  confirmed the four tabs, long-press → arrange, and move/reset. A save applies
+  through one JS reload: Expo Router keeps the navigator's first-mount screen
+  order, so re-rendering the bar cannot change it. The pass also found and
+  fixed a missing fourth tab (`index.tsx` route name) and a header that sat
+  under the status bar; the type floor moved to 13pt for legibility.
+- Not proven: physical-device pixels and the full lyric ladder (demo tracks
+  have no synced lines, so Review shows the honest SONG ID fallback). Web
+  export still fails on the existing `expo-sqlite` wasm resolution problem.
 
 ## Open for owner
 

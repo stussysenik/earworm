@@ -400,6 +400,29 @@ compile: HTTP 200) — none of it has been seen on a phone (Mullvad; CoreDevice
 - **Release backfill is a phone action**: Settings → Sync library backfills
   metadata; then SYNC GENRES; then the decade/artist slices of stats go live.
 
+## 2026-11-16 — Real audio, synced-only bar, replay truth
+
+- Owner call: a generated tone for a real song is a defect. Demo fixtures keep
+  their tones; a Spotify-backed track resolves Spotify excerpt → Deezer exact
+  ISRC (`/track/isrc:{isrc}`, verified live) → text search, then reports
+  `REAL AUDIO UNAVAILABLE` with an OPEN IN SPOTIFY link. Import now keeps
+  `preview_url`, `external_urls.spotify`, `external_ids.isrc`; schema v4.
+- Deezer preview URLs are signed for ~15 minutes, so the 60-day cache TTL was
+  wrong; it is now 10 minutes. Old cached URLs caused a 403 mid-session.
+- Owner call: synced lyrics are mandatory. The static plain-text bar
+  (`pickPromptBlock`, `plainLines`) is gone from core and the app; no timed
+  lines means SONG ID plus an explicit unavailable label, never fake sync.
+  LRCLIB search prefers timed candidates and plain-only rows retry weekly.
+- Replay bug: the end-of-window effect read the previous play's final audio
+  frame and killed the restart. `playSource` now publishes the new position
+  immediately and an ended player is restarted with `replace`. Native status
+  log confirmed seek to the window offset, advance, pause at window end.
+- Verified in simulator (iPhone 17 Pro Max): /session → /review, locked fact
+  line, real ISRC preview, synced bar advancing with audio, offset nudge,
+  unavailable state, replay. `pnpm typecheck` clean; vitest 53 core + 22
+  spotify + 14 ui green. Device pass still owed (phone offline).
+- `docs/interaction-states.md` and `tasks/todo.md` updated in the same change.
+
 ## 2026-11-16 — Session split shipped to remote
 
 - Slice 5d working tree committed and pushed: `/session` owns deck, mode,
@@ -616,3 +639,77 @@ compile: HTTP 200) — none of it has been seen on a phone (Mullvad; CoreDevice
 - Committed as six logical commits (core derivations, tokens/primitives, screens,
   tab order, lint config, record) and pushed to `origin/main`.
 - Undo: revert those six commits.
+
+## 2026-11-16 — Visual pass: safe areas, legibility, live tab order
+
+- First real screen pass on a simulator (iPhone 16, iOS 18.6) after the pushed
+  Release build installed on `senik` over USB. FlowDeck device install/launch
+  works; the Expo CLI `write EPIPE` was only its post-build install step.
+- Three defects found by looking, not by typecheck: the header sat under the
+  status bar/Dynamic Island, the tab bar ignored the home indicator, and the
+  fourth tab was missing because `Tabs.Screen name="today"` does not match
+  `(tabs)/index.tsx` (route name `index`). Fixed by safe-area insets on every
+  screen header/bar, a `today → index` route mapping, and a 13pt type floor
+  with darker secondary neutrals.
+- Library gained prev/next arrows on its view switcher: two fixed 44pt targets
+  in one row, so switching songs/artists/albums needs no eye or thumb travel.
+- Tab order saves to SQLite but did not apply live: the arrange sheet was a
+  formSheet, so returning to tabs never re-rendered the navigator. Arrange is
+  now a pushed screen; move and reset both apply on return, verified on screen.
+- Green: `pnpm typecheck` in all four packages, `pnpm test` 89/89, iOS export,
+  simulator visual pass (Today, Decks, Library, Review lyrics fallback,
+  arrange, live reorder, reset). Lint FAIL (25 pre-existing hook errors) and
+  web export FAIL (`expo-sqlite` wasm) remain recorded debt.
+- Metro had died with a disk-full error on a 6-hour-old process; restarting it
+  and clearing only the FlowDeck build cache recovered the run. No simulator
+  was deleted.
+- Undo: revert the header/bar inset edits, the type-scale bump, the route map,
+  and the pushed arrange screen. No commit or push in this step.
+
+## 2026-11-16 — Live tab order: the reload that actually applies it
+
+- Recovered the lost context of the `LYRICS mode deck redesign` session after a
+  429 rate limit ended it mid-verification; the working tree held its native
+  tab-bar rewrite (custom `AppTabBar` removed, `tabBarButton` long-press kept,
+  arrange pushed instead of formSheet).
+- On the simulator, arrange saved a new order and showed it, but returning to
+  tabs still rendered the old order. Expo Router keeps the navigator's screen
+  order from first mount; neither a `key` on `Tabs` nor a re-render changes it.
+  A JS reload did apply it, which isolated the cause.
+- Fix: `arrange.tsx` calls `reloadAppAsync('tab order changed')` once when the
+  order differs from the one it opened with (done, reset or close). Removed the
+  dead `useSyncExternalStore` subscription, the ineffective `key`, and the
+  now-unused listener/version code in `lib/tabOrder.ts`. This supersedes the
+  earlier journal claim that a pushed arrange screen alone applies the order.
+- Verified 1 PASS — `pnpm typecheck` clean in all four packages. 2 PASS —
+  `pnpm test` 89/89 (53 core, 22 spotify, 14 ui). 3 PASS — on iPhone 16 / iOS
+  18.6, long-press opens arrange, a move applies after the reload, and reset
+  restores `today, decks, library, stats` on the bar. The simulator is left in
+  that default order. 4 FAIL (recorded debt, unchanged) — `expo lint` still
+  reports 25 pre-existing hook errors; no new lint issues in the touched files.
+  5 FAIL (recorded debt, unchanged) — web bundle still cannot resolve the
+  `expo-sqlite` wasm module.
+- Undo: restore the old `arrange.tsx` close handlers and the listener code in
+  `tabOrder.ts`, and revert the tab-layout cleanup. No commit or push in this
+  step.
+
+## 2026-11-16 — Docs filled in, working tree shipped
+
+- Owner directive: push everything and fill in the docs. This amends the "no
+  commit or push in this step" notes on the two entries above — this step is
+  the commit and push they deferred.
+- `apps/mobile/README.md` replaced the untouched `create-expo-app` template with
+  the real app guide: route map, the tab-order mechanism and its one-reload
+  rule, the shared player and real-audio chain, synced-only lyrics, the token
+  system, the native-only testing exception, and honest gate/debt status.
+- Root `README.md`: "What's in the app" now covers the configurable `/session`
+  versus locked `/review` loop, long-press tab arrangement, the synced-lyric
+  fallback and the real-audio chain. The Docs list points at the mobile guide,
+  device triage, capability map, approved mock and production plan. A Known
+  debt section makes lint, web and device failures visible instead of implied.
+- Re-verified before shipping: `pnpm typecheck` clean in all four packages;
+  `pnpm test` 89/89 (53 core, 22 spotify, 14 ui). No code changed in this step.
+- Committed as three logical commits (nav fix, both guides, record) and pushed
+  to origin/main.
+- Undo: revert those three commits. The READMEs are views; this journal is the
+  record and stays.

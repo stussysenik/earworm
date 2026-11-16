@@ -139,16 +139,23 @@ session's prompt mode is chosen later on /session.
 
 ## 6. Verification
 
-- Typecheck (all packages) clean; vitest 51 core + 20 spotify + 10 ui green.
+- Typecheck (all packages) clean; vitest 53 core + 22 spotify + 14 ui green.
+- Real-audio resolution: Spotify import keeps `preview_url`, `external_urls.spotify`
+  and `external_ids.isrc`; resolution prefers Spotify's excerpt, then Deezer's
+  exact ISRC endpoint, then the text search. Signed Deezer URLs expire in
+  ~15 minutes, so the cache TTL is 10 minutes. A real song with no match shows
+  `REAL AUDIO UNAVAILABLE` and an OPEN IN SPOTIFY link.
 - Tab IA: expo-router `(tabs)` group (Today/Decks/Library/Stats); pushed
   screens (session, review, track, artist, album, settings, streak) stay on
   the root stack without a tab bar.
 - Herd path: Today → /session → /review; decks → CREATE & START → /session;
   track view is browsing only and never edits session rules.
-- **Device audio still unverified** — simulator verification covers layout,
-  navigation, demo-tone playback and the locked loop; a real Deezer preview
-  and per-track lyric calibration need the owner's phone and a Spotify-synced
-  library.
+- **Simulator verified**: session setup → locked loop, demo tone and a real
+  Deezer preview resolved by ISRC, audio-clock countdown, synced bar advancing
+  with the preview, offset nudge, replay from the window start, and the
+  explicit unavailable state for a real song with no recording.
+- **Device still unverified**: karaoke feel, silent-switch behaviour and a real
+  Spotify-synced library need the owner's phone.
 
 ## 7. Deck-first additions (2026-11-16)
 

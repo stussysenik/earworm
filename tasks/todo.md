@@ -13,10 +13,27 @@ Owner approved the 16-screen mock and said "build this to production". Seven sli
 - [x] 3 — Today + decks `source` derived from existing data
 - [x] 4 — Session + lyrics ladder (`promptRung`)
 - [x] 5 — remaining 11 screens onto the token system (cards removed; Menlo/hex zero)
-- [x] 6 — reorderable tabs (stored order + arrange screen); pixels unverified — no simulator attached
-- [ ] 7 — typecheck green, tests 89/89, iOS bundle green; lint FAIL (25 pre-existing hook errors), web bundle FAIL (expo-sqlite wasm), device visual pass blocked. Docs updated.
+- [x] 6 — reorderable tabs (stored order + arrange screen); simulator-verified: long-press, live move/reset via one JS reload on save
+- [x] 7 — typecheck green, tests 89/89, iOS bundle green; lint FAIL (25 pre-existing hook errors), web bundle FAIL (expo-sqlite wasm). Simulator visual pass done 2026-11-16: safe areas, 13pt floor, arrows, lyrics fallback, live tab order + reset. Physical-device pass still owed. Docs updated.
 
 No schema migration: deck source and lyric rung are derived from existing rows. No commit while the owner's `index.tsx` / `review.tsx` edits are uncommitted.
+
+## Slice 5e — Real audio, synced-only bar, replay (2026-11-16)
+- [x] Real songs never get a generated tone: Spotify import keeps `preview_url`,
+      `external_urls.spotify`, `external_ids.isrc` (schema v4); resolution
+      prefers Spotify excerpt → Deezer ISRC → text search → explicit
+      `REAL AUDIO UNAVAILABLE` with OPEN IN SPOTIFY. Tones remain for demo cards
+- [x] Signed Deezer URLs expire in ~15 min: cache TTL cut from 60 days to 10 min
+- [x] Synced-only lyric prompt: plain-text bar and `pickPromptBlock` deleted;
+      no timed lines → `SYNCED LYRICS UNAVAILABLE · SONG ID`; LRCLIB search now
+      prefers timed candidates and retries plain-only rows weekly
+- [x] Replay restart: stale audio clock no longer stops a restarted snippet;
+      native status log confirmed seek to window offset, advance, and pause at
+      window end
+- [x] Simulator pass: /session → /review, real ISRC preview, advancing synced
+      bar, offset nudge, unavailable state; `pnpm typecheck` clean,
+      53 core + 22 spotify + 14 ui green
+- [ ] Device pass (needs phone): real Spotify library, karaoke feel, silent switch
 
 ## Slice 5d — Session split, playback truth, lyric bars (2026-11-16)
 - [x] **Setup vs loop split**: new `/session` screen owns deck, prompt mode,
@@ -39,8 +56,8 @@ No schema migration: deck source and lyric rung are derived from existing rows. 
       ORDER/PROMPT fields removed from the builder, CREATE & START →
       `/session`; Today no longer leaks UP NEXT in any mode
 - [x] `docs/interaction-states.md` rewritten for the new state machine
-- [ ] Simulator pass: session setup, locked loop, demo playback progress,
-      lyric bar, deck create-and-start (running now)
+- [x] Simulator pass: session setup, locked loop, demo playback progress,
+      lyric bar, offset nudge, locked fact line (replay + real audio in 5e)
 - [ ] Device pass (needs phone): real Deezer preview, karaoke feel of the
       in-loop SYNC controls, wrong-song flag
 
