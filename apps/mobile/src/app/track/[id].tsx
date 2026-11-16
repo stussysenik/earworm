@@ -106,7 +106,7 @@ export default function TrackScreen() {
       stopPlayback();
       return;
     }
-    if (started.current || !playback.isLoaded || !uri) return;
+    if (started.current || !uri) return;
     started.current = true;
     playSource(uri, startSec);
   }, [playing, playback.isLoaded, uri, startSec]);

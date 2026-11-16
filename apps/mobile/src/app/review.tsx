@@ -85,8 +85,13 @@ export default function ReviewScreen() {
   const uri = previewUrl ?? demoUri;
   const playback = usePlayback();
   const started = useRef(false);
+  // The demo usually arrives first and the preview swaps in later — the
+  // swap must restart playback from the window, like a fresh card.
+  const currentUri = useRef<string | null>(null);
   const [enrichment, setEnrichment] = useState<EnrichmentRow | null>(null);
   const [lyricsOpen, setLyricsOpen] = useState(false);
+  // Listen-phase lyrics peek: available in both modes, default closed.
+  const [readOpen, setReadOpen] = useState(false);
   const [mode, setMode] = useState<'id' | 'lyrics'>(() =>
     getSetting('review.mode', 'id') === 'lyrics' ? 'lyrics' : 'id',
   );
@@ -99,7 +104,7 @@ export default function ReviewScreen() {
   // Fresh card payload per step of the queue (FSRS history is per song).
   useEffect(() => {
     setPhase('listen');
-    setPlaying(false);
+    setPlaying(true);
     setElapsedMs(0);
     setAudio(null);
     setFlagged(false);
@@ -108,20 +113,20 @@ export default function ReviewScreen() {
     setPreviewUrl(null);
     setEnrichment(null);
     setLyricsOpen(false);
+    setReadOpen(false);
     setLyricStatus('loading');
     setPromptLine(null);
+    let cancelled = false;
     resolveAudio(current.track_id, current.title, current.artist, current.duration_ms).then(
       (resolved) => {
+        if (cancelled) return;
         setAudio(resolved);
         if (resolved.source === 'preview' && resolved.previewUrl) setPreviewUrl(resolved.previewUrl);
       },
     );
-    getDemoAudioUri(`${current.track_id}:${current.segment_index}`).then(setDemoUri);
-  }, [current?.track_id, current?.segment_index]);
-
-  useEffect(() => {
-    if (mode !== 'lyrics' || phase !== 'listen' || !current) return;
-    let cancelled = false;
+    getDemoAudioUri(`${current.track_id}:${current.segment_index}`).then((uri) => {
+      if (!cancelled) setDemoUri(uri);
+    });
     ensureEnrichment({
       trackId: current.track_id,
       title: current.title,
@@ -130,6 +135,7 @@ export default function ReviewScreen() {
       durationMs: current.duration_ms,
     }).then((row) => {
       if (cancelled) return;
+      setEnrichment(row);
       if (row?.lyrics_plain && row.instrumental !== 1) {
         setPromptLine(pickPromptLine(row.lyrics_plain, `${current.track_id}:${current.segment_index}`));
         setLyricStatus('ready');
@@ -140,8 +146,8 @@ export default function ReviewScreen() {
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, phase, current?.track_id, current?.segment_index]);
+  }, [current?.track_id, current?.segment_index]);
+
 
   const cycleOrder = useCallback(() => {
     setOrder((value) => {
@@ -167,23 +173,6 @@ export default function ReviewScreen() {
     });
   }, []);
 
-  useEffect(() => {
-    if (phase !== 'revealed' || !current) return;
-    let cancelled = false;
-    ensureEnrichment({
-      trackId: current.track_id,
-      title: current.title,
-      artist: current.artist,
-      album: current.album,
-      durationMs: current.duration_ms,
-    }).then((row) => {
-      if (!cancelled) setEnrichment(row);
-    });
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, current?.track_id]);
 
   // The window inside the 30s preview that this card always hears.
   const snippetOffsetSec = useMemo(() => {
@@ -196,12 +185,16 @@ export default function ReviewScreen() {
   // rising edge, play natively, let the timer stop at snippetSeconds. The same
   // card always hears the same window; different cards land elsewhere.
   useEffect(() => {
+    if (currentUri.current !== uri) {
+      currentUri.current = uri;
+      started.current = false;
+    }
     if (!playing) {
       started.current = false;
       stopPlayback();
       return;
     }
-    if (started.current || !playback.isLoaded || !uri) return;
+    if (started.current || !uri) return;
     started.current = true;
     playSource(uri, snippetOffsetSec);
   }, [playing, playback.isLoaded, uri, snippetOffsetSec]);
@@ -396,6 +389,21 @@ export default function ReviewScreen() {
                 ORDER · {order.toUpperCase()}
               </Text>
             </A11yPressable>
+            <A11yPressable
+              label={readOpen ? 'Hide lyrics' : 'Read lyrics'}
+              onPress={() => setReadOpen((value) => !value)}
+              style={{
+                paddingVertical: 5,
+                paddingHorizontal: spacing.md,
+                borderRadius: radius.sm,
+                borderWidth: 1,
+                borderColor: readOpen ? t.accent : t.line,
+              }}
+            >
+              <Text style={{ color: readOpen ? t.accent : t.faint, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 1.4 }}>
+                READ
+              </Text>
+            </A11yPressable>
             {activeDeck ? (
               <A11yPressable
                 label={`Deck ${activeDeck.name}. Tap to manage`}
@@ -475,6 +483,19 @@ export default function ReviewScreen() {
             <Text style={{ color: t.faint, fontSize: 9, fontFamily: 'Menlo', letterSpacing: 1.6, marginTop: 6 }}>
               LYRICS UNAVAILABLE · SONG ID
             </Text>
+          ) : null}
+          {phase === 'listen' && readOpen ? (
+            <View style={{ maxHeight: 146, width: '100%', marginTop: spacing.md }}>
+              <ScrollView keyboardShouldPersistTaps="handled">
+                <Text style={{ color: t.muted, fontSize: 12, lineHeight: 18 }}>
+                  {enrichment?.lyrics_plain
+                    ? enrichment.lyrics_plain
+                    : lyricStatus === 'loading'
+                      ? 'Loading lyrics…'
+                      : 'Not in LRCLIB.'}
+                </Text>
+              </ScrollView>
+            </View>
           ) : null}
           {phase === 'revealed' && (
             <>

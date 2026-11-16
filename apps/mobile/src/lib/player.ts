@@ -1,9 +1,14 @@
 import {
   createAudioPlayer,
+  setAudioModeAsync,
   type AudioPlayer,
   type AudioStatus,
 } from 'expo-audio';
 import { useSyncExternalStore } from 'react';
+
+// A music trainer that goes silent with the ring switch is broken by definition.
+// One-time session setup: audible in silent mode, exclusive while playing.
+void setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'doNotMix' });
 
 export interface PlaybackState {
   uri: string | null;
@@ -19,6 +24,7 @@ export interface PlaybackState {
 // This is the fix for "a song isn't playing": nothing plays behind this gate.
 let player: AudioPlayer | null = null;
 let uri: string | null = null;
+let pendingStart: number | null = null;
 let state: PlaybackState = {
   uri: null,
   playing: false,
@@ -41,6 +47,14 @@ function ensure(): AudioPlayer {
         isLoaded: status.isLoaded,
         didJustFinish: status.didJustFinish,
       };
+      // After a swap, playing must wait for the new source — seeking while it
+      // is still loading is where silent failures come from.
+      if (status.isLoaded && pendingStart !== null && player) {
+        const start = pendingStart;
+        pendingStart = null;
+        const ready = player;
+        void ready.seekTo(start).then(() => ready.play());
+      }
       emit();
     });
   }
@@ -74,13 +88,16 @@ export function usePlayback(): PlaybackState {
 // there is no provisioning path through a WebView.
 export function playSource(nextUri: string, startSeconds = 0): void {
   const shared = ensure();
+  const start = Math.max(0, startSeconds);
   if (uri !== nextUri) {
     uri = nextUri;
-    state = { ...state, uri, playing: true, currentTime: 0 };
+    state = { ...state, uri, playing: true, currentTime: 0, isLoaded: false };
     shared.replace(nextUri);
+    pendingStart = start;
     emit();
+    return;
   }
-  const start = Math.max(0, startSeconds);
+  pendingStart = null;
   if (start > 0) {
     void shared.seekTo(start).then(() => shared.play());
     return;

@@ -1,3 +1,26 @@
+## 2026-11-16 — Sound fixes: silent switch, lazy dead-lock, demo→preview swap
+
+- Owner report (phone, "lots of issues… unusable"): music not playing. Three
+  concrete defects found by audit — none were taste. (1) expo-audio never had
+  `setAudioModeAsync({ playsInSilentMode: true })`, so the iPhone ring/silent
+  switch muted every note. (2) My singleton gated `playSource` on
+  `playback.isLoaded`, which only flips after a source loads — nothing ever
+  loaded because playSource does the loading — so review entered silent and
+  stayed silent. (3) The demo→preview swap after card entry never restarted
+  playback (the card-change effect left `started` latched), so the real song
+  never replaced the tone. Fixes: session set once in `lib/player.ts`
+  (playsInSilentMode + doNotMix), playback waits for load via `pendingStart`
+  (seek happens in the status listener — the pre-lock failure mode), card
+  mount starts `setPlaying(true)`, and a `currentUri` reset re-arms
+  playback on the swap. Both screens (review/track) now auto-play on card/
+  entry; the READ chip peeks full lyrics in either mode, and SONG ID/LYRICS
+  enrichment resolution is consolidated into one fetch (no double LRCLIB hits).
+- Verification is bundle-level (Metro 200 on both route bundles, modules
+  present via map) + typecheck; the device's CoreData tunnel died while
+  Mullvad kept itself connected (utun11 in default route, `devicectl
+  1011`), so nothing has been heard yet. Mullvad would not quit without
+  sudo / GUI action; owner will rebuild on their phone.
+
 ## 2026-11-16 — `pnpm device:release`: the Metro-free build
 
 - Owner asked for the one command that installs a build that never needs the

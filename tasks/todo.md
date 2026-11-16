@@ -4,6 +4,14 @@ Owner asks (2026-11-16, newest first). Horizon: long-term build, done in
 verified slices. Anything marked (needs phone) is blocked until the phone is
 back on the Mac's Wi-Fi — it is currently `unavailable`.
 
+## Slice 5c — Sound fixes after owner testing (2026-11-16)
+- [x] Silent switch mutes the app → `setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'doNotMix' })` in `lib/player.ts`
+- [x] Singleton deadlock: playSource never called because it gated on isLoaded — now waits for load (`pendingStart` + seek in the status listener); card mount sets `setPlaying(true)` (auto-play snippet, both modes)
+- [x] Demo→preview swap mid-card never restarted playback → `currentUri` reset re-arms it; track screen already reset
+- [x] READ chip: full lyrics peek in SONG ID and LYRICS modes; enrichment fetch consolidated (single LRCLIB call); READ view shows Loading/Not-in-LRCLIB honestly
+- [ ] Verify on device (blocked: Mullvad held utun11 → CoreData 1011; owner builds + tests)
+- [ ] Karaoke feel of the offset calibrator in real playback
+
 ## Slice 5b — Device fixes, playlist decks, README (2026-11-16)
 - [x] Preview scoring rewritten in `lib/deezer.ts`: title-token overlap + artist
       gate; same-artist-wrong-song ("Vampire Hour" for "CAP") now rejects to
