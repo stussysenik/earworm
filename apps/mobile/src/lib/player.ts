@@ -72,7 +72,6 @@ function ensure(): AudioPlayer {
       keepAudioSessionActive: true,
     });
     player.addListener('playbackStatusUpdate', (status: AudioStatus) => {
-      console.log('[earworm] audio status', status.currentTime.toFixed(2), status.playing, pendingStart);
       state = {
         uri,
         playing: status.playing,

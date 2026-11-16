@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
+import { reloadAppAsync } from 'expo';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,10 +12,21 @@ import { useTokens } from '@/theme';
 
 // Reordering is a preference, not a navigation rebuild. The four routes stay
 // exactly where they are; only the order the bar renders in changes.
+// Expo Router keeps the navigator's screen order from first mount, so a save
+// needs one JS reload for the bar to pick it up.
 export default function ArrangeScreen() {
   const t = useTokens();
   const insets = useSafeAreaInsets();
   const [order, setOrder] = useState<string[]>(() => readTabOrder());
+  const initialOrder = useRef(order.join(','));
+
+  const close = () => {
+    if (order.join(',') !== initialOrder.current) {
+      void reloadAppAsync('tab order changed').catch(() => router.back());
+      return;
+    }
+    router.back();
+  };
 
   const move = (index: number, direction: -1 | 1) => {
     const next = [...order];
@@ -27,7 +39,7 @@ export default function ArrangeScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <View style={{ minHeight: 52 + insets.top, paddingTop: insets.top, paddingHorizontal: spacing.lg, borderBottomWidth: 1, borderBottomColor: t.line, flexDirection: 'row', alignItems: 'center' }}>
-        <A11yPressable label="Close" onPress={() => router.back()} style={{ width: target, height: target, justifyContent: 'center' }}>
+        <A11yPressable label="Close" onPress={close} style={{ width: target, height: target, justifyContent: 'center' }}>
           <Ionicons name="close" size={20} color={t.ink} />
         </A11yPressable>
         <Text accessibilityRole="header" style={{ flex: 1, textAlign: 'center', color: t.ink, fontSize: typeScale.title, fontWeight: '600', letterSpacing: -0.2 }}>
@@ -83,7 +95,7 @@ export default function ArrangeScreen() {
 
         <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.lg }}>
           <Button title="reset" variant="outline" onPress={() => setOrder(resetTabOrder())} />
-          <Button title="done" onPress={() => router.back()} />
+          <Button title="done" onPress={close} />
         </View>
       </ScrollView>
     </View>
