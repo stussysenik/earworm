@@ -1,42 +1,12 @@
-## 2026-11-16 — Device fixes: previews, karaoke, playlists, dev README
+## 2026-11-16 — `pnpm device`: one-command install, dev-freeze note
 
-- Owner (phone, testing the just-shipped build): previews half-missing,
-  lyrics not showing. Root causes found by reproduction, not vibes:
-  (a) `scoreCandidate` in `lib/deezer.ts` scored artist + duration only, so
-  "CAP" resolved to "Vampire Hour" (same artist, +3s) — wrong audio — and
-  uncovered tracks fell back to demo. New gate: title token overlap ≥ 0.5 AND
-  artist match (verified against the live Deezer API for 4 owner tracks).
-  (b) `ensureEnrichment` had no try/catch: one LRCLIB failure rejected the
-  whole enrichment, the panel froze on "Looking up lyrics…". Each source is
-  now contained; exception → explicit `lyrics_source = 'error'` shown as
-  "Couldn't reach the lyrics service."
-- Karaoke: synced lyrics view highlights the active line against playback +
-  a per-track OFFSET (new `enrichment.offset_ms`, guarded ALTER); −5/−1/+1/+5
-  chips calibrate the 30s Deezer excerpt (its start offset is not knowable
-  from the API) and persist per song. FULL view shows the whole plain text.
-- One player for the app (`lib/player.ts`, `createAudioPlayer`): the review
-  and track screens share it, so two screens can never sound at once; the
-  play control is inert until the URI resolves. Demo tones remain the floor,
-  so "a song isn't playing" (silent no-op tap) is closed at the UI layer.
-- Playlist decks: new `playlist-read-private` scope; `fetchPlaylists` /
-  `fetchPlaylistTracks` (429-backoff paging, tests) mirror playlists into
-  `playlists`/`playlist_tracks`; one tap starts a playlist as a deck (filter
-  `playlistId`, keeps user's order/mode; playlist decks are references, not
-  stored presets). Library staleness never flags playlist-only tracks.
-  **Reconnect required** (scope grant); Settings → Sync playlists says so on
-  a 403.
-- Replay chip + draggable waveform (`onSeek`) in review and track; UP NEXT
-  on Today hides while `review.mode === 'id'` (active-recall was leaking the
-  next answers).
-- Tab IA was already moving to `(tabs)` (Today/Decks/Library/Stats) before
-  this pass; the group landed with typecheck clean. Metro restarted
-  `--clear` after killing the stale 00:04 server (origin `apps/mobile`);
-  dev bundle verified: main entry 1257 modules, `_layout` route 1320
-  modules including our source (confirmed via source map). Device went
-  `unavailable` before the running build could be relaunched.
-- README.md added (dev loop: Metro + `npx expo run:ios --device senik`,
-  gates `pnpm typecheck` / `pnpm test`). Typecheck clean; 46 core + 20
-  spotify tests green. Device pass is owner's.
+- Owner asked for a single command instead of the two-terminal loop. Added a
+  root script `pnpm device` → `pnpm -C apps/mobile exec expo run:ios --device senik`
+  (starts Metro if needed, builds, signs with the personal team, installs,
+  launches; device matched by name). `expo --version` verified (58.1.20).
+  README rewritten around it, plus a "why the app sometimes looks frozen"
+  section: dev builds ignore touches during reload and freeze when Metro dies
+  or restarts; reopen to recover; impossible in release builds.
 
 ## 2026-11-15 — State-machine audit + motion decision (attempt 3 addendum 2)
 

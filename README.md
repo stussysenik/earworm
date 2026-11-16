@@ -14,14 +14,23 @@ Your iPhone, on the same Wi-Fi as this Mac. Mullvad / VPN **off** — it kills
 the CoreDevice tunnel (`Unable to find a destination matching …`).
 
 ```bash
-pnpm install
-pnpm dev                       # terminal 1 — Metro; the app pulls JS from here
-cd apps/mobile && npx expo run:ios --device senik   # terminal 2 — build/install/launch
+pnpm device
 ```
 
-`--device senik` matches by device **name** (the UDID does not). After the
-first build, reloads are enough — `npx expo start` + Press R in Metro. Rebuild
-only when native code changed. Keep the phone awake; first load is slow.
+One command: starts Metro (or reuses one on 8081), builds the native app,
+signs it with your free personal team, installs it on the device **name**
+`senik`, and launches it. The UDID never worked — hence the name. Only the
+first run is slow (native compile); after that it rebuilds only when native
+code or signing changed. If it errors with `No device … matching`, the phone
+is not reachable (`xcrun devicectl list devices` must say `available (paired)`).
+
+### Why the app sometimes looks frozen
+
+Dev builds cold-reload on every JS change — during that window the app ignores
+touches, and if Metro dies or restarts, the screen freezes behind
+(swipe it away and reopen, or shake → Reload). That is dev-harness behavior,
+not app behavior: it can never happen in a release build. When in doubt,
+reopen the app; it fetches the current bundle on launch.
 
 ## Daily gates
 
