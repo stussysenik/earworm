@@ -34,6 +34,7 @@ function RootStack() {
         <Stack.Screen name="album" />
         <Stack.Screen name="track/[id]" />
         <Stack.Screen name="review" />
+        <Stack.Screen name="session" />
         <Stack.Screen name="streak" />
         <Stack.Screen name="settings" />
       </Stack>

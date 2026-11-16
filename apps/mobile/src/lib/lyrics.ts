@@ -31,6 +31,7 @@ export async function fetchLyrics(
 ): Promise<LyricResult> {
   const cleanTitle = title.replace(/\s*[([].*$/, '').trim();
   const primaryArtist = artist.split(',')[0].trim();
+  let plainOnly: LyricResult | null = null;
   try {
     const url =
       `${LRCLIB}/get?track_name=${encodeURIComponent(cleanTitle)}` +
@@ -38,7 +39,12 @@ export async function fetchLyrics(
       `&album_name=${encodeURIComponent(album)}` +
       `&duration=${Math.round(durationMs / 1000)}`;
     const res = await fetchJson(url);
-    if (res.ok) return readBody(await res.json());
+    if (res.ok) {
+      const body = readBody(await res.json());
+      if (body.synced) return body;
+      // Plain lines are useful in the reveal; they are not a prompt bar.
+      plainOnly = body;
+    }
 
     const search = await fetchJson(
       `${LRCLIB}/search?q=${encodeURIComponent(`${cleanTitle} ${primaryArtist}`)}`,
@@ -53,17 +59,23 @@ export async function fetchLyrics(
       }>;
       const target = normalize(cleanTitle);
       const artist = normalize(primaryArtist);
+      const timed = (c: (typeof candidates)[number]) =>
+        typeof c.syncedLyrics === 'string' && c.syncedLyrics.length > 0;
+      const exactTitle = (c: (typeof candidates)[number]) => normalize(c.trackName ?? '') === target;
       const best = candidates.find(
-        (c) => c.plainLyrics && normalize(c.trackName ?? '') === target && normalize(c.artistName ?? '').includes(artist),
+        (c) => timed(c) && exactTitle(c) && normalize(c.artistName ?? '').includes(artist),
       );
-      const fallback = candidates.find((c) => c.plainLyrics && normalize(c.trackName ?? '') === target);
-      const hit = best ?? fallback;
+      const fallback = candidates.find((c) => timed(c) && exactTitle(c));
+      const plainBest = candidates.find(
+        (c) => c.plainLyrics && exactTitle(c) && normalize(c.artistName ?? '').includes(artist),
+      );
+      const hit = best ?? fallback ?? plainBest;
       if (hit) return readBody(hit);
     }
   } catch {
     // Offline or LRCLIB down — the caller caches nothing and retries later.
   }
-  return { plain: null, synced: null, instrumental: false };
+  return plainOnly ?? { plain: null, synced: null, instrumental: false };
 }
 
 function readBody(body: unknown): LyricResult {

@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { spacing, radius, target } from '@earworm/ui';
 import { A11yPressable } from '@/components/A11yPressable';
 import {
+  autoDeckName,
   countDeckMatches,
   createDeck,
   decadeFacets,
@@ -15,23 +16,11 @@ import {
   removeDeck,
   setActiveDeck,
   type Deck,
-  type DeckDefaultMode,
   type PlaylistDeck,
 } from '@/lib/decks';
 import { genreFacets, type GenreFacet } from '@/lib/genres';
+import { readMode, readOrder } from '@/lib/session';
 import { useTokens } from '@/theme';
-import type { OrderMode } from '@earworm/core';
-
-const ORDER_OPTIONS: Array<{ value: OrderMode; label: string }> = [
-  { value: 'due', label: 'DUE' },
-  { value: 'random', label: 'RANDOM' },
-  { value: 'hardest', label: 'HARDEST' },
-  { value: 'newest', label: 'NEWEST' },
-];
-const MODE_OPTIONS: Array<{ value: DeckDefaultMode; label: string }> = [
-  { value: 'id', label: 'SONG ID' },
-  { value: 'lyrics', label: 'LYRICS' },
-];
 
 export default function DecksScreen() {
   const t = useTokens();
@@ -42,8 +31,7 @@ export default function DecksScreen() {
   const [decade, setDecade] = useState<number | null>(null);
   const [genre, setGenre] = useState<string | null>(null);
   const [artist, setArtist] = useState('');
-  const [orderMode, setOrderMode] = useState<OrderMode>('due');
-  const [defaultMode, setDefaultMode] = useState<DeckDefaultMode>('id');
+  const [weak, setWeak] = useState(false);
   const [decades, setDecades] = useState<Array<{ decade: number; count: number }>>([]);
   const [genres, setGenres] = useState<GenreFacet[]>([]);
 
@@ -62,27 +50,38 @@ export default function DecksScreen() {
       decade: decade ?? undefined,
       genre: genre ?? undefined,
       artist: artist.trim() ? artist.trim() : undefined,
+      weak: weak ? true : undefined,
     }),
-    [decade, genre, artist],
+    [decade, genre, artist, weak],
   );
   const matchCount = useMemo(() => countDeckMatches(filter), [filter]);
-  const canCreate = name.trim().length > 0;
+  const suggestedName = autoDeckName(filter);
+  const hasFilter = Boolean(decade || genre || artist.trim() || weak);
+  const canCreate = matchCount > 0 && hasFilter;
 
   const create = useCallback(() => {
     if (!canCreate) return;
-    createDeck({ name: name.trim(), filter, orderMode, defaultMode });
+    // A name is optional — the filter already says what the deck is.
+    const deck = createDeck({
+      name: name.trim() || suggestedName,
+      filter,
+      orderMode: readOrder(),
+      defaultMode: readMode(),
+    });
     setName('');
     setDecade(null);
     setGenre(null);
     setArtist('');
-    setOrderMode('due');
-    setDefaultMode('id');
+    setWeak(false);
     setDecks(listDecks());
-  }, [canCreate, name, filter, orderMode, defaultMode]);
+    setActiveId(getActiveDeckId());
+    setActiveDeck(deck.id);
+    router.push('/session');
+  }, [canCreate, name, suggestedName, filter]);
 
   const start = useCallback((deck: Deck) => {
     setActiveDeck(deck.id);
-    router.push('/review');
+    router.push('/session');
   }, []);
 
   const remove = useCallback((deck: Deck) => {
@@ -160,7 +159,7 @@ export default function DecksScreen() {
           <TextInput
             value={name}
             onChangeText={setName}
-            placeholder="DECK NAME — e.g. CARTI ONLY"
+            placeholder={`NAME — ${suggestedName}`}
             placeholderTextColor={t.faint}
             autoCapitalize="characters"
             style={{
@@ -175,6 +174,19 @@ export default function DecksScreen() {
               letterSpacing: 1,
             }}
           />
+          <Text style={{ color: t.faint, fontSize: 9, fontFamily: 'Menlo', letterSpacing: 1 }}>
+            OPTIONAL — THE FILTER NAMES IT
+          </Text>
+
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            <A11yPressable
+              label="Only include weak-spot tracks"
+              onPress={() => setWeak((value) => !value)}
+              style={chip(weak)}
+            >
+              <Text style={chipText(weak)}>WEAK SPOTS</Text>
+            </A11yPressable>
+          </View>
 
           {decades.length > 0 ? (
             <View style={{ gap: 6 }}>
@@ -235,44 +247,16 @@ export default function DecksScreen() {
             }}
           />
 
-          <View style={{ gap: 6 }}>
-            <Text style={{ color: t.faint, fontSize: 9, fontFamily: 'Menlo', letterSpacing: 2 }}>ORDER</Text>
-            <View style={{ flexDirection: 'row', gap: 6 }}>
-              {ORDER_OPTIONS.map(({ value, label }) => (
-                <A11yPressable
-                  key={value}
-                  label={`Deck order: ${label}`}
-                  onPress={() => setOrderMode(value)}
-                  style={chip(orderMode === value)}
-                >
-                  <Text style={chipText(orderMode === value)}>{label}</Text>
-                </A11yPressable>
-              ))}
-            </View>
-          </View>
-
-          <View style={{ gap: 6 }}>
-            <Text style={{ color: t.faint, fontSize: 9, fontFamily: 'Menlo', letterSpacing: 2 }}>DEFAULT PROMPT</Text>
-            <View style={{ flexDirection: 'row', gap: 6 }}>
-              {MODE_OPTIONS.map(({ value, label }) => (
-                <A11yPressable
-                  key={value}
-                  label={`Deck prompt: ${label}`}
-                  onPress={() => setDefaultMode(value)}
-                  style={chip(defaultMode === value)}
-                >
-                  <Text style={chipText(defaultMode === value)}>{label}</Text>
-                </A11yPressable>
-              ))}
-            </View>
-          </View>
-
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Text style={{ color: t.muted, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 1.4 }}>
-              MATCHES {matchCount} TRACKS
+              {!hasFilter
+                ? 'PICK A FILTER'
+                : matchCount === 0
+                  ? 'NO TRACKS MATCH'
+                  : `MATCHES ${matchCount} TRACKS`}
             </Text>
             <A11yPressable
-              label="Create deck"
+              label="Create deck and set up a session"
               onPress={create}
               disabled={!canCreate}
               style={{
@@ -284,7 +268,7 @@ export default function DecksScreen() {
               }}
             >
               <Text style={{ color: canCreate ? t.onAccent : t.muted, fontWeight: '800', letterSpacing: 1.4, fontSize: 12 }}>
-                CREATE DECK
+                CREATE & START →
               </Text>
             </A11yPressable>
           </View>

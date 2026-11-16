@@ -31,7 +31,11 @@ export {
   totalCards,
 } from './segments';
 export type { Segment, SegmentStrategy } from './segments';
-export { formatTimestamp, parseSyncedLyrics, pickPromptLine, plainLines } from './lyrics';
+export {
+  formatTimestamp,
+  parseSyncedLyrics,
+  pickSyncedBlock,
+} from './lyrics';
 export type { LyricLine } from './lyrics';
 export { interleave, orderQueue, shuffle } from './queue';
 export type { OrderMode, QueueCard } from './queue';

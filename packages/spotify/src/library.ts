@@ -14,6 +14,9 @@ export interface SavedTrack {
   artworkUrl: string | null;
   durationMs: number;
   addedAt: string;
+  previewUrl: string | null;
+  spotifyUrl: string | null;
+  isrc: string | null;
 }
 
 export interface FetchSavedTracksOptions {
@@ -110,6 +113,8 @@ export function normalizeSavedTrack(item: unknown): SavedTrack | null {
     album_type?: unknown;
     images?: Array<{ url?: unknown }>;
   };
+  const externalIds = (track.external_ids ?? {}) as { isrc?: unknown };
+  const externalUrls = (track.external_urls ?? {}) as { spotify?: unknown };
   const images = Array.isArray(album.images) ? album.images : [];
   const artwork = images.find((img) => typeof img.url === 'string');
   const asInt = (value: unknown): number | null =>
@@ -130,5 +135,8 @@ export function normalizeSavedTrack(item: unknown): SavedTrack | null {
     artworkUrl: typeof artwork?.url === 'string' ? artwork.url : null,
     durationMs: Number(track.duration_ms ?? 0) || 0,
     addedAt: typeof wrapped?.added_at === 'string' ? wrapped.added_at : '',
+    previewUrl: asStr(track.preview_url),
+    spotifyUrl: asStr(externalUrls.spotify),
+    isrc: asStr(externalIds.isrc),
   };
 }

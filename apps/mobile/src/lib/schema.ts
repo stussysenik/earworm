@@ -20,6 +20,9 @@ export const tracks = sqliteTable('tracks', {
   trackNumber: integer('track_number'),
   discNumber: integer('disc_number'),
   artistIds: text('artist_ids').notNull().default('[]'),
+  spotifyPreviewUrl: text('spotify_preview_url'),
+  spotifyUrl: text('spotify_url'),
+  isrc: text('isrc'),
 });
 
 export const fsrsCards = sqliteTable('fsrs_cards', {

@@ -8,6 +8,7 @@ import {
   listPlaylistTrackIds,
   listPlaylists,
   listTrackFacets,
+  listWeakTrackIds,
   matchesDeckFilter,
   setSetting,
   type DeckFilter,
@@ -142,9 +143,28 @@ export function countDeckMatches(filter: DeckFilter): number {
   const genreMatch = (ids: string[]) => trackMatchesGenre(ids, genre ?? '');
   const playlistIds = filter.playlistId ? new Set(listPlaylistTrackIds(filter.playlistId)) : null;
   const playlistMatch = playlistIds ? (id: string) => playlistIds.has(id) : undefined;
-  return listTrackFacets().filter((row) =>
-    matchesDeckFilter(row, filter, genre ? genreMatch : undefined, playlistMatch),
+  const weakIds = filter.weak ? listWeakTrackIds() : null;
+  return listTrackFacets().filter(
+    (row) =>
+      matchesDeckFilter(row, filter, genre ? genreMatch : undefined, playlistMatch) &&
+      (!weakIds || weakIds.has(row.track_id)),
   ).length;
+}
+
+// A deck name is optional: the filter already says what the deck is. This is
+// what the old form forced a person to retype before CREATE would enable.
+export function autoDeckName(filter: DeckFilter, playlistName?: string | null): string {
+  if (playlistName) return playlistName;
+  const parts: string[] = [];
+  if (filter.weak) parts.push('WEAK SPOTS');
+  if (filter.decade !== undefined) parts.push(`${filter.decade}S`);
+  if (filter.releaseFrom !== undefined || filter.releaseTo !== undefined) {
+    parts.push(`${filter.releaseFrom ?? '…'}–${filter.releaseTo ?? '…'}`);
+  }
+  if (filter.genre) parts.push(filter.genre.toUpperCase());
+  if (filter.artist) parts.push(filter.artist.trim().toUpperCase());
+  if (filter.album) parts.push(filter.album.trim().toUpperCase());
+  return parts.length > 0 ? parts.join(' · ') : 'FULL LIBRARY';
 }
 
 export function describeDeck(filter: DeckFilter, playlistName?: string | null): string {
@@ -152,6 +172,7 @@ export function describeDeck(filter: DeckFilter, playlistName?: string | null): 
     return playlistName ? `playlist: ${playlistName}` : 'spotify playlist';
   }
   const parts: string[] = [];
+  if (filter.weak) parts.push('weak spots');
   if (filter.decade !== undefined) parts.push(`${filter.decade}s`);
   if (filter.releaseFrom !== undefined || filter.releaseTo !== undefined) {
     parts.push(`${filter.releaseFrom ?? '…'}–${filter.releaseTo ?? '…'}`);

@@ -11,7 +11,7 @@ export const reviewEventSchema = z.object({
   segmentIndex: z.number().int().min(0),
   grade: gradeSchema,
   gradedAt: z.number().int().positive(),
-  audioSource: z.enum(['youtube', 'preview', 'demo']),
+  audioSource: z.enum(['youtube', 'preview', 'demo', 'unavailable']),
   strategy: z.enum(['one-per-song', 'all-segments']),
 });
 

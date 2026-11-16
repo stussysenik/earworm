@@ -1,29 +1,31 @@
 import { useCallback, useState } from 'react';
-import { FlatList, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { spacing, radius, target } from '@earworm/ui';
 import { A11yPressable } from '@/components/A11yPressable';
-import { TrackArtwork } from '@/components/TrackArtwork';
 import {
   countDue,
   ensureCards,
   getDailyGoal,
-  getDueCards,
+  getLyricLineCount,
   getSegmentStrategy,
   getSetting,
+  getSnippetSeconds,
   trackCount,
 } from '@/lib/db';
+import { getActiveDeck } from '@/lib/decks';
+import { readMode, readOrder, sessionFacts } from '@/lib/session';
 import { computeStreakOf } from '@/lib/streak';
 import { useTokens } from '@/theme';
 
 export default function DeckScreen() {
   const t = useTokens();
   const [due, setDue] = useState(0);
-  const [upNext, setUpNext] = useState<ReturnType<typeof getDueCards>>([]);
   const [tracks, setTracks] = useState(0);
   const [streak, setStreak] = useState(0);
   const [lastSync, setLastSync] = useState<string | null>(null);
+  const [facts, setFacts] = useState('');
 
   useFocusEffect(
     useCallback(() => {
@@ -31,12 +33,20 @@ export default function DeckScreen() {
       ensureCards(strategy);
       const now = new Date();
       setDue(countDue(now, strategy));
-      setUpNext(getDueCards(now, strategy, 12));
       setTracks(trackCount());
       const stamped = computeStreakOf(getDailyGoal());
       setStreak(stamped.current);
       const sync = getSetting('lastSyncAt');
       setLastSync(sync || null);
+      setFacts(
+        sessionFacts(
+          getActiveDeck(),
+          readMode(),
+          readOrder(),
+          getSnippetSeconds(),
+          getLyricLineCount(),
+        ),
+      );
     }, []),
   );
 
@@ -126,8 +136,8 @@ export default function DeckScreen() {
         </Text>
 
         <A11yPressable
-          label={due > 0 ? `Start review session, ${due} cards due` : 'Deck clear'}
-          onPress={() => router.push('/review')}
+          label={due > 0 ? `Set up a review session, ${due} cards due` : 'Deck clear'}
+          onPress={() => router.push('/session')}
           disabled={due === 0}
           style={{
             marginTop: spacing.lg,
@@ -149,73 +159,21 @@ export default function DeckScreen() {
             {due > 0 ? 'START SESSION' : 'DECK CLEAR'}
           </Text>
         </A11yPressable>
-      </View>
-
-      {/* Active recall beats recognition: the upcoming queue names the next
-          answers, so it stays visible only when the mode already shows info. */}
-      {getSetting('review.mode', 'id') !== 'id' ? (
-        <>
+        {due > 0 ? (
           <Text
+            numberOfLines={1}
             style={{
               color: t.faint,
-              fontSize: 10,
-              letterSpacing: 1.6,
+              fontSize: 9,
               fontFamily: 'Menlo',
-              paddingHorizontal: spacing.lg,
-              paddingTop: spacing.xl,
-              paddingBottom: spacing.sm,
+              letterSpacing: 1.2,
+              marginTop: spacing.sm,
             }}
           >
-            UP NEXT
+            {facts}
           </Text>
-          <FlatList
-            data={upNext}
-            keyExtractor={(item) => `${item.track_id}:${item.segment_index}`}
-            contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 48 }}
-            renderItem={({ item }) => (
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: spacing.md,
-                  paddingVertical: spacing.md,
-                  borderTopWidth: 1,
-                  borderTopColor: t.line,
-                }}
-              >
-                <TrackArtwork title={item.title} artworkUrl={item.artwork_url} size={48} />
-                <View style={{ flex: 1 }}>
-                  <Text
-                    numberOfLines={1}
-                    style={{ color: t.ink, fontSize: 15, fontWeight: '600' }}
-                  >
-                    {item.title}
-                  </Text>
-                  <Text numberOfLines={1} style={{ color: t.muted, fontSize: 13 }}>
-                    {item.artist}
-                  </Text>
-                </View>
-                <Text
-                  style={{
-                    color: t.faint,
-                    fontSize: 10,
-                    fontFamily: 'Menlo',
-                    letterSpacing: 1,
-                  }}
-                >
-                  {item.segment_index > 0 ? `SEG ${item.segment_index + 1}` : 'NOW'}
-                </Text>
-              </View>
-            )}
-            ListEmptyComponent={
-              <Text style={{ color: t.muted, fontSize: 13, paddingTop: spacing.xl }}>
-                Nothing due right now. FSRS will surface these songs again when they start
-                fading.
-              </Text>
-            }
-          />
-        </>
-      ) : null}
+        ) : null}
+      </View>
     </View>
   );
 }

@@ -7,7 +7,6 @@ export interface LyricLine {
 }
 
 const LRC_TAG = /^\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/;
-const SECTION_HEADER = /^\[.*\]$/;
 
 // Lines may carry several time tags (`[00:12.00][00:30.00]text`) — first tag wins.
 export function parseSyncedLyrics(lrc: string): LyricLine[] {
@@ -31,30 +30,26 @@ export function parseSyncedLyrics(lrc: string): LyricLine[] {
   return out;
 }
 
-// Plain-text lines minus empties and bracketed section headers like [Verse 1].
-export function plainLines(plain: string): string[] {
-  return plain
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0 && !SECTION_HEADER.test(line));
-}
-
-// One deterministic line for the lyrics-prompt flashcard.
-export function pickPromptLine(plain: string, seed: string): string | null {
-  const candidates = plainLines(plain).filter((line) => line.length >= 12);
-  if (candidates.length === 0) return null;
-  return candidates[fnv(seed) % candidates.length];
-}
-
-// Mirror of apps/mobile/src/lib/hash.ts (FNV-1a) — duplicated on purpose:
-// core must stay RN-free for Node-run tests.
-function fnv(input: string): number {
-  let hash = 2166136261;
-  for (let index = 0; index < input.length; index += 1) {
-    hash ^= input.charCodeAt(index);
-    hash = Math.imul(hash, 16777619);
+// The bar being sung at `positionMs` in the full song. The lyric prompt is
+// synced-only: a static plain-text block cannot line up with the audio. The
+// caller supplies the preview offset so this stays a pure timing function.
+export function pickSyncedBlock(
+  lrc: string,
+  positionMs: number,
+  lineCount = 2,
+): string | null {
+  const lines = parseSyncedLyrics(lrc);
+  if (lines.length === 0) return null;
+  let first = 0;
+  for (let index = 0; index < lines.length; index += 1) {
+    if (lines[index].timeMs <= positionMs) first = index;
+    else break;
   }
-  return Math.abs(hash);
+  const size = Math.max(1, Math.min(Math.floor(lineCount), lines.length - first));
+  return lines
+    .slice(first, first + size)
+    .map((line) => line.text)
+    .join('\n');
 }
 
 export function formatTimestamp(timeMs: number): string {

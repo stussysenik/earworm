@@ -24,9 +24,12 @@ export async function ensureEnrichment(track: {
   let row = getEnrichment(track.trackId);
   const now = Date.now();
 
+  // A plain-only cache is not finished: LRCLIB may gain timed lines, so retry
+  // it on the same weekly cadence as a miss. The prompt itself stays synced-only.
   const needsLyrics =
     !row?.lyrics_at ||
-    ((row.lyrics_plain === null || row.lyrics_source === 'miss') &&
+    row.lyrics_source === 'error' ||
+    ((row.lyrics_source === 'miss' || row.lyrics_synced === null) &&
       now - row.lyrics_at > LYRICS_MISS_RETRY_MS);
   const needsGenius =
     !row?.genius_at ||
@@ -40,7 +43,13 @@ export async function ensureEnrichment(track: {
     try {
       const lyric = await fetchLyrics(track.title, track.artist, track.album, track.durationMs);
       if (lyric.plain || lyric.synced || lyric.instrumental) {
-        setLyrics(track.trackId, lyric.plain, lyric.synced, 'lrclib', lyric.instrumental);
+        setLyrics(
+          track.trackId,
+          lyric.plain,
+          lyric.synced,
+          lyric.synced ? 'lrclib' : 'lrclib-plain',
+          lyric.instrumental,
+        );
       } else {
         setLyrics(track.trackId, null, null, 'miss', false);
       }

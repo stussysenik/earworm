@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { buildAuthorizeUrl } from '../authorize';
 import { exchangeCodeForToken, SpotifyApiError } from '../auth';
-import { computeStaleTrackIds, fetchSavedTracks } from '../library';
+import { computeStaleTrackIds, fetchSavedTracks, normalizeSavedTrack } from '../library';
 import { fetchProfile } from '../me';
 import { fetchPlaylistTracks, fetchPlaylists } from '../playlists';
 
@@ -63,6 +63,36 @@ describe('exchangeCodeForToken', () => {
         redirectUri: 'earworm://spotify-auth-callback',
       }),
     ).rejects.toBeInstanceOf(SpotifyApiError);
+  });
+});
+
+describe('normalizeSavedTrack', () => {
+  it('keeps the identifiers that can prove a recording is the real song', () => {
+    const track = normalizeSavedTrack({
+      added_at: '2026-01-01T00:00:00Z',
+      track: {
+        id: 'spotify-1',
+        name: 'Real Song',
+        duration_ms: 200_000,
+        artists: [{ id: 'a1', name: 'Artist' }],
+        album: { name: 'Album' },
+        preview_url: 'https://cdn/spotify/preview.mp3',
+        external_urls: { spotify: 'https://open.spotify.com/track/spotify-1' },
+        external_ids: { isrc: 'USRC17607839' },
+      },
+    });
+    expect(track).toMatchObject({
+      previewUrl: 'https://cdn/spotify/preview.mp3',
+      spotifyUrl: 'https://open.spotify.com/track/spotify-1',
+      isrc: 'USRC17607839',
+    });
+  });
+
+  it('leaves identifiers null when Spotify omits them', () => {
+    const track = normalizeSavedTrack({
+      track: { id: 'x', name: 'Song', artists: [], album: {} },
+    });
+    expect(track).toMatchObject({ previewUrl: null, spotifyUrl: null, isrc: null });
   });
 });
 

@@ -32,7 +32,10 @@ CREATE TABLE IF NOT EXISTS tracks (
   album_type TEXT,
   track_number INTEGER,
   disc_number INTEGER,
-  artist_ids TEXT NOT NULL DEFAULT '[]'
+  artist_ids TEXT NOT NULL DEFAULT '[]',
+  spotify_preview_url TEXT,
+  spotify_url TEXT,
+  isrc TEXT
 );
 CREATE TABLE IF NOT EXISTS fsrs_cards (
   track_id TEXT NOT NULL,
@@ -65,7 +68,8 @@ CREATE TABLE IF NOT EXISTS previews (
   preview_url TEXT NOT NULL,
   duration_s INTEGER NOT NULL DEFAULT 0,
   provider TEXT NOT NULL DEFAULT 'deezer',
-  resolved_at INTEGER NOT NULL
+  resolved_at INTEGER NOT NULL,
+  flagged INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS decks (
   id TEXT PRIMARY KEY,
@@ -136,6 +140,9 @@ function migrate(database: SQLiteDatabase): void {
     ['track_number', 'ALTER TABLE tracks ADD COLUMN track_number INTEGER'],
     ['disc_number', 'ALTER TABLE tracks ADD COLUMN disc_number INTEGER'],
     ['artist_ids', `ALTER TABLE tracks ADD COLUMN artist_ids TEXT NOT NULL DEFAULT '[]'`],
+    ['spotify_preview_url', 'ALTER TABLE tracks ADD COLUMN spotify_preview_url TEXT'],
+    ['spotify_url', 'ALTER TABLE tracks ADD COLUMN spotify_url TEXT'],
+    ['isrc', 'ALTER TABLE tracks ADD COLUMN isrc TEXT'],
   ] as Array<[string, string]>) {
     if (!trackCols.has(column)) database.execSync(ddl);
   }
@@ -162,7 +169,15 @@ function migrate(database: SQLiteDatabase): void {
   if (!amCols.has('source')) {
     database.execSync(`ALTER TABLE audio_matches ADD COLUMN source TEXT NOT NULL DEFAULT 'auto'`);
   }
-  database.execSync('PRAGMA user_version = 2');
+  // A preview the owner marked as the wrong recording stays blocked on this
+  // device; re-resolving would only cache the same wrong clip again.
+  const previewCols = new Set(
+    database.getAllSync<{ name: string }>('PRAGMA table_info(previews)').map((c) => c.name),
+  );
+  if (!previewCols.has('flagged')) {
+    database.execSync('ALTER TABLE previews ADD COLUMN flagged INTEGER NOT NULL DEFAULT 0');
+  }
+  database.execSync('PRAGMA user_version = 4');
 }
 
 export function db(): SQLiteDatabase {
@@ -257,7 +272,16 @@ export function getDailyGoal(): number {
 
 export function getSnippetSeconds(): number {
   const seconds = Number(getSetting('snippetSeconds', '15'));
-  return Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 15;
+  return Number.isFinite(seconds) && seconds > 0
+    ? Math.min(30, Math.max(5, Math.floor(seconds)))
+    : 15;
+}
+
+// How many adjacent lyric lines make one prompt bar. Two is the default:
+// one line is a coin flip, four is most of a verse.
+export function getLyricLineCount(): number {
+  const lines = Number(getSetting('lyrics.lines', '2'));
+  return Number.isFinite(lines) && lines >= 1 ? Math.min(6, Math.floor(lines)) : 2;
 }
 
 // `source` is part of the write, not inferred: demo seeds pass 'demo',
@@ -277,6 +301,9 @@ export function upsertTracks(
     trackNumber?: number | null;
     discNumber?: number | null;
     artistIds?: string[];
+    previewUrl?: string | null;
+    spotifyUrl?: string | null;
+    isrc?: string | null;
   }>,
   source: TrackSource,
   opts: { schedule?: boolean } = {},
@@ -287,8 +314,9 @@ export function upsertTracks(
   const statement = database.prepareSync(
     `INSERT OR REPLACE INTO tracks
      (track_id, title, artist, album, artwork_url, duration_ms, added_at, source, fetched_at,
-      unavailable_at, release_date, release_date_precision, album_type, track_number, disc_number, artist_ids)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)`,
+      unavailable_at, release_date, release_date_precision, album_type, track_number, disc_number,
+      artist_ids, spotify_preview_url, spotify_url, isrc)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   try {
     for (const track of tracks) {
@@ -308,6 +336,9 @@ export function upsertTracks(
         track.trackNumber ?? null,
         track.discNumber ?? null,
         JSON.stringify(track.artistIds ?? []),
+        track.previewUrl ?? null,
+        track.spotifyUrl ?? null,
+        track.isrc ?? null,
       ]);
     }
   } finally {
@@ -386,6 +417,35 @@ export function trackCount(): number {
 
 export function getTracks(): TrackRow[] {
   return db().getAllSync<TrackRow>('SELECT * FROM tracks ORDER BY artist, title');
+}
+
+// Identity captured at import. Only these identifiers can prove which real
+// recording a card is about; a fuzzy title match cannot.
+export interface AudioIdentity {
+  source: string;
+  spotifyPreviewUrl: string | null;
+  spotifyUrl: string | null;
+  isrc: string | null;
+}
+
+export function getAudioIdentity(trackId: string): AudioIdentity | null {
+  const row = db().getFirstSync<{
+    source: string;
+    spotify_preview_url: string | null;
+    spotify_url: string | null;
+    isrc: string | null;
+  }>(
+    `SELECT source, spotify_preview_url, spotify_url, isrc FROM tracks WHERE track_id = ?`,
+    [trackId],
+  );
+  return row
+    ? {
+        source: row.source,
+        spotifyPreviewUrl: row.spotify_preview_url,
+        spotifyUrl: row.spotify_url,
+        isrc: row.isrc,
+      }
+    : null;
 }
 
 // Cards are per (track, segment); FSRS identity is per song (design.md §M7).
@@ -553,6 +613,20 @@ export function listTrackFacets(): TrackFacet[] {
   );
 }
 
+// The deck builder counts weak decks before any session exists, so it needs
+// the same stability threshold the queue uses.
+export function listWeakTrackIds(maxStability = 7): Set<string> {
+  return new Set(
+    db()
+      .getAllSync<{ track_id: string }>(
+        `SELECT track_id FROM fsrs_cards
+          WHERE CAST(json_extract(payload, '$.stability') AS REAL) < ?`,
+        [maxStability],
+      )
+      .map((row) => row.track_id),
+  );
+}
+
 export function parseCardPayload(payload: string): SerializedCard {
   return JSON.parse(payload) as SerializedCard;
 }
@@ -562,7 +636,7 @@ export function recordReview(input: {
   trackId: string;
   segmentIndex: number;
   grade: Grade;
-  audioSource: 'youtube' | 'preview' | 'demo';
+  audioSource: 'youtube' | 'preview' | 'demo' | 'unavailable';
   strategy: SegmentStrategy;
   now: Date;
 }): void {
@@ -630,6 +704,7 @@ export interface PreviewRow {
   duration_s: number;
   provider: string;
   resolved_at: number;
+  flagged: number;
 }
 
 // A preview is a URL plus its length; it is cached like the YouTube match so a
@@ -637,12 +712,15 @@ export interface PreviewRow {
 export function getPreview(trackId: string): PreviewRow | null {
   return (
     db().getFirstSync<PreviewRow>(
-      'SELECT track_id, preview_url, duration_s, provider, resolved_at FROM previews WHERE track_id = ?',
+      `SELECT track_id, preview_url, duration_s, provider, resolved_at, flagged
+         FROM previews WHERE track_id = ?`,
       [trackId],
     ) ?? null
   );
 }
 
+// A flag survives a later resolve: the owner said this recording is wrong, and
+// the demo tone is the honest fallback.
 export function setPreview(
   trackId: string,
   previewUrl: string,
@@ -650,9 +728,27 @@ export function setPreview(
   provider = 'deezer',
 ): void {
   db().runSync(
-    `INSERT OR REPLACE INTO previews (track_id, preview_url, duration_s, provider, resolved_at)
-     VALUES (?, ?, ?, ?, ?)`,
+    `INSERT INTO previews (track_id, preview_url, duration_s, provider, resolved_at, flagged)
+     VALUES (?, ?, ?, ?, ?, 0)
+     ON CONFLICT(track_id) DO UPDATE SET
+       preview_url = excluded.preview_url,
+       duration_s = excluded.duration_s,
+       provider = excluded.provider,
+       resolved_at = excluded.resolved_at`,
     [trackId, previewUrl, Math.max(0, Math.floor(durationSec)), provider, Date.now()],
+  );
+}
+
+export function deletePreview(trackId: string): void {
+  db().runSync('DELETE FROM previews WHERE track_id = ? AND flagged = 0', [trackId]);
+}
+
+export function flagPreview(trackId: string): void {
+  db().runSync(
+    `INSERT INTO previews (track_id, preview_url, duration_s, provider, resolved_at, flagged)
+     VALUES (?, '', 0, 'deezer', ?, 1)
+     ON CONFLICT(track_id) DO UPDATE SET flagged = 1`,
+    [trackId, Date.now()],
   );
 }
 

@@ -14,6 +14,7 @@ export interface LibraryTrack {
   addedAt: string;
   source: string;
   unavailable: boolean;
+  spotifyUrl: string | null;
 }
 
 export interface ArtistSummary {
@@ -42,6 +43,7 @@ const columns = {
   addedAt: tracks.addedAt,
   source: tracks.source,
   unavailableAt: tracks.unavailableAt,
+  spotifyUrl: tracks.spotifyUrl,
 };
 
 type Row = {
@@ -54,6 +56,7 @@ type Row = {
   addedAt: string;
   source: string;
   unavailableAt: string | null;
+  spotifyUrl: string | null;
 };
 
 function toTrack(row: Row): LibraryTrack {
@@ -67,6 +70,7 @@ function toTrack(row: Row): LibraryTrack {
     addedAt: row.addedAt,
     source: row.source,
     unavailable: row.unavailableAt !== null,
+    spotifyUrl: row.spotifyUrl,
   };
 }
 

@@ -3,7 +3,7 @@ import { Linking, ScrollView, Text, TextInput, View, type ScrollViewInstance } f
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { listSimilarTracks } from '@/lib/db';
 import { Ionicons } from '@expo/vector-icons';
-import { pausePlayback, playSource, seekPlayback, stopPlayback, usePlayback } from '@/lib/player';
+import { pausePlayback, playSource, resumePlayback, seekPlayback, stopPlayback, usePlayback } from '@/lib/player';
 import { Waveform } from '@/components/Waveform';
 import { spacing, radius, target } from '@earworm/ui';
 import { A11yPressable } from '@/components/A11yPressable';
@@ -13,7 +13,7 @@ import { formatDate, formatDuration } from '@/lib/format';
 import { getDemoAudioUri } from '@/lib/demoAudio';
 import { PREVIEW_SECONDS, parseYouTubeInput, resolveAudio } from '@/lib/audio';
 import { formatTimestamp, parseSyncedLyrics } from '@earworm/core';
-import { getAudioMatch, setAudioMatch, setLyricsOffset, type EnrichmentRow } from '@/lib/db';
+import { getAudioMatch, deletePreview, setAudioMatch, setLyricsOffset, type EnrichmentRow } from '@/lib/db';
 import { ensureEnrichment } from '@/lib/enrichment';
 import { useTokens } from '@/theme';
 
@@ -28,7 +28,7 @@ export default function TrackScreen() {
   const [due, setDue] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [demoUri, setDemoUri] = useState<string | null>(null);
-  const [source, setSource] = useState<'preview' | 'youtube' | 'demo'>('demo');
+  const [source, setSource] = useState<'preview' | 'youtube' | 'demo' | 'unavailable'>('demo');
   const [playing, setPlaying] = useState(false);
   const [startSec, setStartSec] = useState(0);
   const [lengthSec, setLengthSec] = useState(15);
@@ -38,6 +38,7 @@ export default function TrackScreen() {
   const [enrichment, setEnrichment] = useState<EnrichmentRow | null>(null);
   const [lyricsOpen, setLyricsOpen] = useState(false);
   const [lyricsView, setLyricsView] = useState<'synced' | 'full'>('synced');
+  const [previewFailed, setPreviewFailed] = useState(false);
   // Excerpt calibration: null means "not set on this device yet".
   const [offsetOverride, setOffsetOverride] = useState<number | null>(null);
   const syncedLines = useRef<ReturnType<typeof parseSyncedLyrics> | null>(null);
@@ -46,7 +47,6 @@ export default function TrackScreen() {
 
   const uri = previewUrl ?? demoUri;
   const playback = usePlayback();
-  const started = useRef(false);
   const uriRef = useRef<string | null>(null);
   const timeRef = useRef(0);
   timeRef.current = playback.currentTime;
@@ -60,12 +60,25 @@ export default function TrackScreen() {
     }, [id]),
   );
 
+  // Leaving the view must silence it; the singleton player is shared with the
+  // review loop and nothing should play behind another screen.
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        stopPlayback();
+        setPlaying(false);
+      },
+      [],
+    ),
+  );
+
   useEffect(() => {
     if (!track) return;
     setPlaying(false);
     setPreviewUrl(null);
     setDemoUri(null);
     setSource('demo');
+    setPreviewFailed(false);
     setVideoId(null);
     setStartSec(0);
     let cancelled = false;
@@ -73,6 +86,12 @@ export default function TrackScreen() {
       if (cancelled) return;
       setSource(resolved.source);
       setPreviewUrl(resolved.previewUrl);
+      // Real songs never get a generated stand-in.
+      if (resolved.source === 'demo') {
+        getDemoAudioUri(track.trackId).then((next) => {
+          if (!cancelled) setDemoUri(next);
+        });
+      }
     });
     setVideoId(getAudioMatch(track.trackId)?.youtube_id ?? null);
     setEnrichment(null);
@@ -86,30 +105,40 @@ export default function TrackScreen() {
     }).then((row) => {
       if (!cancelled) setEnrichment(row);
     });
-    getDemoAudioUri(track.trackId).then((next) => {
-      if (!cancelled) setDemoUri(next);
-    });
     return () => {
       cancelled = true;
     };
   }, [track?.trackId]);
 
-  // Native preview playback: seek to the chosen start on the rising edge, then
-  // let the clock stop the window. No WebView involved in making sound.
+  // Native preview playback: a new source starts at the chosen offset, while
+  // pause/resume keeps the position it already has.
   useEffect(() => {
-    if (uriRef.current !== uri) {
-      uriRef.current = uri;
-      started.current = false;
-    }
+    if (!uri) return;
     if (!playing) {
-      started.current = false;
-      stopPlayback();
+      pausePlayback();
       return;
     }
-    if (started.current || !uri) return;
-    started.current = true;
+    if (uriRef.current !== uri) {
+      uriRef.current = uri;
+      playSource(uri, startSec);
+      return;
+    }
+    if (playback.isLoaded && playback.uri === uri) {
+      resumePlayback();
+      return;
+    }
     playSource(uri, startSec);
-  }, [playing, playback.isLoaded, uri, startSec]);
+  }, [playing, uri, startSec, playback.isLoaded, playback.uri]);
+
+  // A preview that refuses to load is dead on this device — drop it so the
+  // next visit re-resolves. Only a demo card may fall back to a tone.
+  useEffect(() => {
+    if (!playback.error || !previewUrl || !track) return;
+    deletePreview(track.trackId);
+    setPreviewUrl(null);
+    setSource(track.source === 'demo' ? 'demo' : 'unavailable');
+    setPreviewFailed(true);
+  }, [playback.error, previewUrl, track?.trackId]);
 
   useEffect(() => {
     if (!playing) return;
@@ -129,7 +158,7 @@ export default function TrackScreen() {
   // behind them, so the cursor is meaningless there and stays unlit.
   const activeLineIndex = useMemo(() => {
     const lines = syncedLines.current;
-    if (!lines || lines.length === 0 || source === 'demo') return -1;
+    if (!lines || lines.length === 0 || source !== 'preview') return -1;
     const cursor = playback.currentTime * 1000 + lyricsOffsetMs;
     let found = -1;
     for (let index = 0; index < lines.length; index += 1) {
@@ -156,7 +185,7 @@ export default function TrackScreen() {
   const playFrom = (seconds: number) => {
     const next = Math.max(0, Math.min(seconds, Math.max(0, previewSeconds - lengthSec)));
     setStartSec(next);
-    if (playing) seekPlayback(next);
+    seekPlayback(next);
   };
 
   const shuffle = () => {
@@ -214,7 +243,7 @@ export default function TrackScreen() {
           <Ionicons name="chevron-back" size={24} color={t.muted} />
         </A11yPressable>
         <Text style={{ color: t.faint, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 1.6 }}>
-          TRACK
+          TRACK · VIEW
         </Text>
       </View>
 
@@ -294,7 +323,12 @@ export default function TrackScreen() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
             <A11yPressable
               label={playing ? 'Pause audio' : 'Play audio'}
-              onPress={() => setPlaying((value) => !value)}
+              onPress={() => {
+                if (!playing && timeRef.current >= startSec + lengthSec - 0.2) {
+                  seekPlayback(startSec);
+                }
+                setPlaying((value) => !value);
+              }}
               disabled={!uri}
               style={{
                 height: 52,
@@ -314,13 +348,41 @@ export default function TrackScreen() {
 
             <View style={{ flex: 1 }}>
               <Text style={{ color: t.ink, fontWeight: '700', fontSize: 14 }}>
-                {source === 'preview' ? 'Deezer preview' : source === 'demo' ? 'Generated tone' : 'Audio'}
+                {source === 'preview'
+                  ? 'Deezer preview'
+                  : source === 'demo'
+                    ? 'Generated tone'
+                    : source === 'unavailable'
+                      ? 'Real audio unavailable'
+                      : 'Audio'}
               </Text>
               <Text style={{ color: t.muted, fontSize: 12, marginTop: 2, fontVariant: ['tabular-nums'] }}>
                 {uri
                   ? `${clock(playback.currentTime)} · window ${clock(startSec)} → ${clock(startSec + lengthSec)} of ${clock(previewSeconds)}`
-                  : 'Resolving audio…'}
+                  : source === 'unavailable'
+                    ? 'No licensed preview found for this song.'
+                    : 'Resolving audio…'}
               </Text>
+              {source === 'unavailable' && track?.spotifyUrl ? (
+                <A11yPressable
+                  label="Open this song in Spotify"
+                  onPress={() => {
+                    if (track.spotifyUrl) void Linking.openURL(track.spotifyUrl);
+                  }}
+                  style={{ marginTop: spacing.xs }}
+                >
+                  <Text style={{ color: t.accent, fontSize: 10, letterSpacing: 1.2 }}>
+                    OPEN IN SPOTIFY →
+                  </Text>
+                </A11yPressable>
+              ) : null}
+              {previewFailed ? (
+                <Text style={{ color: t.again, fontSize: 10, marginTop: 2 }}>
+                  {source === 'demo'
+                    ? 'Preview failed — the generated tone is standing in.'
+                    : 'Preview failed — no audio for this song.'}
+                </Text>
+              ) : null}
             </View>
 
             <A11yPressable
@@ -501,33 +563,39 @@ export default function TrackScreen() {
                     </Text>
                   )}
                   {lyricsView === 'synced' && enrichment?.lyrics_synced ? (
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: spacing.xs,
-                        marginTop: spacing.sm,
-                      }}
-                    >
-                      <Text style={{ color: t.faint, fontSize: 9, fontFamily: 'Menlo', letterSpacing: 1.2 }}>
-                        OFFSET
-                      </Text>
-                      <Chip label="−5s" onPress={() => nudgeOffset(-5000)} />
-                      <Chip label="−1s" onPress={() => nudgeOffset(-1000)} />
-                      <Text
+                    <>
+                      <View
                         style={{
-                          color: t.muted,
-                          fontSize: 11,
-                          fontVariant: ['tabular-nums'],
-                          minWidth: 36,
-                          textAlign: 'center',
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: spacing.xs,
+                          marginTop: spacing.sm,
                         }}
                       >
-                        +{formatTimestamp(lyricsOffsetMs)}
+                        <Text style={{ color: t.faint, fontSize: 9, fontFamily: 'Menlo', letterSpacing: 1.2 }}>
+                          OFFSET
+                        </Text>
+                        <Chip label="−5s" onPress={() => nudgeOffset(-5000)} />
+                        <Chip label="−1s" onPress={() => nudgeOffset(-1000)} />
+                        <Text
+                          style={{
+                            color: t.muted,
+                            fontSize: 11,
+                            fontVariant: ['tabular-nums'],
+                            minWidth: 36,
+                            textAlign: 'center',
+                          }}
+                        >
+                          +{formatTimestamp(lyricsOffsetMs)}
+                        </Text>
+                        <Chip label="+1s" onPress={() => nudgeOffset(1000)} />
+                        <Chip label="+5s" onPress={() => nudgeOffset(5000)} />
+                      </View>
+                      <Text style={{ color: t.faint, fontSize: 10, lineHeight: 15 }}>
+                        Offset is the song position at preview 0:00. Nudge until the lit line
+                        lands on the vocal — it is saved per song and used by lyric prompts.
                       </Text>
-                      <Chip label="+1s" onPress={() => nudgeOffset(1000)} />
-                      <Chip label="+5s" onPress={() => nudgeOffset(5000)} />
-                    </View>
+                    </>
                   ) : null}
                 </>
               )}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatTimestamp, parseSyncedLyrics, pickPromptLine, plainLines } from '../lyrics';
+import { formatTimestamp, parseSyncedLyrics, pickSyncedBlock } from '../lyrics';
 
 describe('parseSyncedLyrics', () => {
   it('parses time-tagged lines in order', () => {
@@ -25,29 +25,28 @@ describe('parseSyncedLyrics', () => {
   });
 });
 
-describe('plainLines', () => {
-  it('strips blanks and bracketed section headers', () => {
-    expect(plainLines('[Verse 1]\nkeep this one\n\n[Chorus]\nkeep this two')).toEqual([
-      'keep this one',
-      'keep this two',
-    ]);
-  });
-});
+describe('pickSyncedBlock', () => {
+  const lrc = [
+    '[00:01.00] first line',
+    '[00:05.00] second line',
+    '[00:09.00] third line',
+    '[00:13.00] fourth line',
+  ].join('\n');
 
-describe('pickPromptLine', () => {
-  const plain = 'hi\nalways a longer first line here\nand an even longer second line underneath';
-
-  it('is deterministic per seed', () => {
-    expect(pickPromptLine(plain, 'track-1:0')).toBe(pickPromptLine(plain, 'track-1:0'));
+  it('starts at the line being sung at the position', () => {
+    expect(pickSyncedBlock(lrc, 6_000, 2)).toBe('second line\nthird line');
   });
 
-  it('only returns candidate lines, never the short ones', () => {
-    expect(plainLines(plain)).toContain(pickPromptLine(plain, 'x'));
-    expect(pickPromptLine(plain, 'x')).not.toBe('hi');
+  it('keeps the line that started before the position', () => {
+    expect(pickSyncedBlock(lrc, 9_500, 1)).toBe('third line');
   });
 
-  it('returns null when nothing qualifies', () => {
-    expect(pickPromptLine('a\nb\n[Intro]', 'seed')).toBeNull();
+  it('clamps at the end of the timestamp list', () => {
+    expect(pickSyncedBlock(lrc, 60_000, 2)).toBe('fourth line');
+  });
+
+  it('returns null when there is no synced timing', () => {
+    expect(pickSyncedBlock('plain only', 5_000)).toBeNull();
   });
 });
 

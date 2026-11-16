@@ -1,17 +1,19 @@
 import { File, Paths } from 'expo-file-system';
 import { writeAsStringAsync } from 'expo-file-system/legacy';
 
-// Demo tones: a deterministic 15s sketch per track, generated on-device, so the
+// Demo tones: a deterministic 30s sketch per track, generated on-device, so the
 // prototype is testable by ear without Spotify or YouTube keys. Not music;
-// just enough contour to make "same song?" answerable.
-const SAMPLE_RATE = 22050;
-const SECONDS = 15;
-const NOTE_COUNT = 26;
+// just enough contour to make "same song?" answerable. 16kHz keeps the file
+// near 1MB while the sines stay well inside Nyquist.
+const SAMPLE_RATE = 16000;
+const SECONDS = 30;
+const NOTE_COUNT = 52;
+const VERSION = 'v2';
 const ROOTS = [110, 123.47, 130.81, 146.83, 164.81];
 const PENTA = [0, 3, 5, 7, 10, 12, 15];
 
 export async function getDemoAudioUri(seedKey: string): Promise<string> {
-  const file = new File(Paths.cache, `demo-${fnvHex(seedKey)}.wav`);
+  const file = new File(Paths.cache, `demo-${fnvHex(seedKey)}-${VERSION}.wav`);
   if (!Paths.info(file.uri).exists) {
     const wav = buildDemoWav(seedKey);
     await writeAsStringAsync(file.uri, wav, { encoding: 'base64' });

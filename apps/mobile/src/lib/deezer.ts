@@ -9,6 +9,32 @@ export interface PreviewMatch {
 }
 
 const DEEZER_SEARCH = 'https://api.deezer.com/search';
+const DEEZER_TRACK = 'https://api.deezer.com/track';
+
+// An ISRC identifies one recording across services. This is the only lookup
+// that can answer "is this the same song?" without guessing from a title.
+export async function findPreviewByIsrc(isrc: string): Promise<PreviewMatch | null> {
+  const res = await fetch(`${DEEZER_TRACK}/isrc:${encodeURIComponent(isrc)}`, {
+    headers: { Accept: 'application/json' },
+  });
+  if (!res.ok) return null;
+  const item = (await res.json()) as {
+    id?: number;
+    title?: string;
+    duration?: number;
+    preview?: string;
+    artist?: { name?: string };
+    error?: unknown;
+  };
+  if (item.error || typeof item.preview !== 'string' || !item.preview) return null;
+  return {
+    previewUrl: item.preview,
+    durationSec: item.duration ?? 0,
+    deezerId: item.id ?? 0,
+    title: item.title ?? '',
+    artist: item.artist?.name ?? '',
+  };
+}
 
 // Deezer's Simple API needs no token and returns a 30s MP3 preview that plays
 // natively — no WebView, no autoplay policy, no silent refusal. That makes it

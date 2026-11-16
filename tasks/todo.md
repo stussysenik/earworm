@@ -4,6 +4,32 @@ Owner asks (2026-11-16, newest first). Horizon: long-term build, done in
 verified slices. Anything marked (needs phone) is blocked until the phone is
 back on the Mac's Wi-Fi — it is currently `unavailable`.
 
+## Slice 5d — Session split, playback truth, lyric bars (2026-11-16)
+- [x] **Setup vs loop split**: new `/session` screen owns deck, prompt mode,
+      lyric-bar length (1/2/4), snippet (10/15/20/30s) and order; `/review`
+      reads the config once at mount and renders it as a locked fact line with
+      a lock glyph — MODE/ORDER/DECK toggles removed from the loop
+- [x] **Graded work is guarded**: `usePreventRemove` confirms on back once a
+      card is graded; a zero-grade session exits freely
+- [x] **Playback truth**: elapsed/progress/countdown derive from
+      `playback.currentTime` inside the card window (wall-clock timer deleted);
+      pause keeps position, resume continues, a source swap restarts the window
+- [x] **Preview failure is honest**: an errored preview is deleted from the
+      cache and the demo tone stands in for the card; "wrong song?" now flags
+      `previews.flagged` as well as the audio match
+- [x] **Lyric bar**: synced LRCLIB block starting at the sung line while a
+      preview plays; deterministic contiguous plain block otherwise; first
+      line emphasised; in-loop SYNC −5/−1/+1/+5s controls persist
+      `enrichment.offset_ms` and the track view explains the calibration
+- [x] **Easier decks**: name optional (filter names it), WEAK SPOTS preset,
+      ORDER/PROMPT fields removed from the builder, CREATE & START →
+      `/session`; Today no longer leaks UP NEXT in any mode
+- [x] `docs/interaction-states.md` rewritten for the new state machine
+- [ ] Simulator pass: session setup, locked loop, demo playback progress,
+      lyric bar, deck create-and-start (running now)
+- [ ] Device pass (needs phone): real Deezer preview, karaoke feel of the
+      in-loop SYNC controls, wrong-song flag
+
 ## Slice 5c — Sound fixes after owner testing (2026-11-16)
 - [x] Silent switch mutes the app → `setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'doNotMix' })` in `lib/player.ts`
 - [x] Singleton deadlock: playSource never called because it gated on isLoaded — now waits for load (`pendingStart` + seek in the status listener); card mount sets `setPlaying(true)` (auto-play snippet, both modes)

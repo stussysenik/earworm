@@ -399,3 +399,18 @@ compile: HTTP 200) — none of it has been seen on a phone (Mullvad; CoreDevice
   unclamped mono rows, logged as debt).
 - **Release backfill is a phone action**: Settings → Sync library backfills
   metadata; then SYNC GENRES; then the decade/artist slices of stats go live.
+
+## 2026-11-16 — Session split shipped to remote
+
+- Slice 5d working tree committed and pushed: `/session` owns deck, mode,
+  lyric-bar length, snippet and order; `/review` reads them once at mount and
+  shows a locked fact line, so a session cannot drift mid-loop. Playback
+  elapsed/progress/countdown derive from `playback.currentTime` (wall-clock
+  timer removed); errored previews are evicted and the demo tone stands in;
+  lyric bars read synced LRCLIB lines with in-loop offset calibration.
+- Owner asked for everything on remote. All 26 modified/untracked files went
+  into one commit on top of the 18 existing ones; no force push, nothing
+  discarded. `tasks/todo.md` keeps the simulator and phone passes unchecked —
+  this is a push of verified-bundle work, not a claim of on-device sign-off.
+- Verification before push: `pnpm typecheck` clean in all four packages;
+  `pnpm test` 78/78 green (46 core, 22 spotify, 10 ui).

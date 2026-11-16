@@ -1,35 +1,60 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Linking, ScrollView, Text, View } from 'react-native';
-import { router } from 'expo-router';
-import { playSource, seekPlayback, stopPlayback, usePlayback } from '@/lib/player';
+import { router, usePreventRemove } from 'expo-router';
+import {
+  getPlayback,
+  pausePlayback,
+  playSource,
+  resumePlayback,
+  seekPlayback,
+  stopPlayback,
+  usePlayback,
+} from '@/lib/player';
 import { Ionicons } from '@expo/vector-icons';
 import { spacing, radius, target } from '@earworm/ui';
 import {
+  deletePreview,
+  flagAudioMatch,
+  flagPreview,
+  getAudioIdentity,
+  getLyricLineCount,
+  getSegmentStrategy,
+  getSnippetSeconds,
   parseCardPayload,
   recordReview,
-  getDueCards,
-  getSegmentStrategy,
-  getSetting,
-  setSetting,
-  getSnippetSeconds,
-  flagAudioMatch,
+  setLyricsOffset,
   type DueRow,
+  type EnrichmentRow,
 } from '@/lib/db';
-import { pickPromptLine, previewSchedule, type Grade } from '@earworm/core';
-import { getActiveDeck, type Deck } from '@/lib/decks';
-import { trackMatchesGenre } from '@/lib/genres';
+import { pickSyncedBlock, previewSchedule, type Grade } from '@earworm/core';
 import { A11yPressable } from '@/components/A11yPressable';
 import { MysteryArtwork, TrackArtwork } from '@/components/TrackArtwork';
 import { Waveform } from '@/components/Waveform';
 import { PREVIEW_SECONDS, resolveAudio, type AudioResolution } from '@/lib/audio';
 import { ensureEnrichment } from '@/lib/enrichment';
-import { type EnrichmentRow } from '@/lib/db';
 import { stableHash } from '@/lib/hash';
 import { getDemoAudioUri } from '@/lib/demoAudio';
+import { getActiveDeck, type Deck } from '@/lib/decks';
+import {
+  buildSessionQueue,
+  readMode,
+  readOrder,
+  sessionFacts,
+  type PromptMode,
+} from '@/lib/session';
 import { useTokens } from '@/theme';
 import { formatDate, formatDuration, releaseYear } from '@/lib/format';
+import type { OrderMode } from '@earworm/core';
 
 type Phase = 'listen' | 'revealed';
+
+interface SessionConfig {
+  deck: Deck | null;
+  mode: PromptMode;
+  order: OrderMode;
+  snippet: number;
+  lines: number;
+}
 
 const GRADES: Array<{ grade: Grade; label: string }> = [
   { grade: 'again', label: 'AGAIN' },
@@ -38,186 +63,175 @@ const GRADES: Array<{ grade: Grade; label: string }> = [
   { grade: 'easy', label: 'EASY' },
 ];
 
-const ORDER_MODES = ['due', 'random', 'hardest', 'newest'] as const;
-
-type OrderSetting = (typeof ORDER_MODES)[number];
-
-function orderFromSetting(value: string | undefined): OrderSetting {
-  return (ORDER_MODES as readonly string[]).includes(value ?? '')
-    ? (value as OrderSetting)
-    : 'due';
-}
-
-// Queue construction reads the persisted order + active deck from meta —
-// mount-time state; every session remounts /review.
-function buildQueue(order: OrderSetting): DueRow[] {
-  const deck = getActiveDeck();
-  const filter = deck?.filter ?? null;
-  const genre = filter?.genre;
-  return getDueCards(new Date(), getSegmentStrategy(), 100, {
-    order,
-    filter,
-    genreMatch: genre ? (ids: string[]) => trackMatchesGenre(ids, genre) : undefined,
-  });
+// The loop is the locked half of the app: every rule below is read once, at
+// mount, from what /session wrote. Nothing on this screen edits them.
+function readConfig(): SessionConfig {
+  return {
+    deck: getActiveDeck(),
+    mode: readMode(),
+    order: readOrder(),
+    snippet: getSnippetSeconds(),
+    lines: getLyricLineCount(),
+  };
 }
 
 export default function ReviewScreen() {
   const t = useTokens();
-  const strategy = useMemo(() => getSegmentStrategy(), []);
-  const snippetSeconds = useMemo(() => getSnippetSeconds(), []);
+  const [config] = useState<SessionConfig>(readConfig);
+  const [queue] = useState<DueRow[]>(() => buildSessionQueue(config.order));
 
-  const [order, setOrder] = useState<OrderSetting>(() =>
-    orderFromSetting(getSetting('review.order', 'due')),
-  );
-  const [activeDeck, setActiveDeck] = useState<Deck | null>(() => getActiveDeck());
-  const [queue, setQueue] = useState<DueRow[]>(() =>
-    buildQueue(orderFromSetting(getSetting('review.order', 'due'))),
-  );
   const [index, setIndex] = useState(0);
   const [phase, setPhase] = useState<Phase>('listen');
-  const [playing, setPlaying] = useState(false);
-  const [elapsedMs, setElapsedMs] = useState(0);
-  const [audio, setAudio] = useState<AudioResolution | null>(null);
+  const [playing, setPlaying] = useState(true);
   const [done, setDone] = useState(0);
-  const [flagged, setFlagged] = useState(false);
+  const [audio, setAudio] = useState<AudioResolution | null>(null);
   const [demoUri, setDemoUri] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const uri = previewUrl ?? demoUri;
-  const playback = usePlayback();
-  const started = useRef(false);
-  // The demo usually arrives first and the preview swaps in later — the
-  // swap must restart playback from the window, like a fresh card.
-  const currentUri = useRef<string | null>(null);
+  const [previewFailed, setPreviewFailed] = useState(false);
+  const [flagged, setFlagged] = useState(false);
   const [enrichment, setEnrichment] = useState<EnrichmentRow | null>(null);
-  const [lyricsOpen, setLyricsOpen] = useState(false);
-  // Listen-phase lyrics peek: available in both modes, default closed.
-  const [readOpen, setReadOpen] = useState(false);
-  const [mode, setMode] = useState<'id' | 'lyrics'>(() =>
-    getSetting('review.mode', 'id') === 'lyrics' ? 'lyrics' : 'id',
-  );
   const [lyricStatus, setLyricStatus] = useState<'loading' | 'ready' | 'miss'>('loading');
-  const [promptLine, setPromptLine] = useState<string | null>(null);
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [offsetMs, setOffsetMs] = useState(0);
+  const [lyricsOpen, setLyricsOpen] = useState(false);
+  const [readOpen, setReadOpen] = useState(false);
 
+  const playback = usePlayback();
+  const uri = previewUrl ?? demoUri;
   const current = queue[index] ?? null;
+  // A source swap (demo → preview) must restart from the window start; a
+  // pause/resume must not. The ref is the only thing that knows the difference.
+  const sourceRef = useRef<string | null>(null);
 
-  // Fresh card payload per step of the queue (FSRS history is per song).
+  const snippetOffsetSec = useMemo(() => {
+    if (!current) return 0;
+    const windowSec = Math.max(1, PREVIEW_SECONDS - config.snippet);
+    return stableHash(`${current.track_id}:${current.segment_index}`) % windowSec;
+  }, [current, config.snippet]);
+
+  // Fresh card: stop the previous sound immediately, clear every per-card
+  // surface, then resolve audio and lyrics in parallel.
   useEffect(() => {
     setPhase('listen');
     setPlaying(true);
-    setElapsedMs(0);
     setAudio(null);
-    setFlagged(false);
     setDemoUri(null);
-    if (!current) return;
     setPreviewUrl(null);
+    setPreviewFailed(false);
+    setFlagged(false);
     setEnrichment(null);
+    setLyricStatus('loading');
+    setOffsetMs(0);
     setLyricsOpen(false);
     setReadOpen(false);
-    setLyricStatus('loading');
-    setPromptLine(null);
+    stopPlayback();
+    if (!current) return;
     let cancelled = false;
-    resolveAudio(current.track_id, current.title, current.artist, current.duration_ms).then(
-      (resolved) => {
+    resolveAudio(current.track_id, current.title, current.artist, current.duration_ms)
+      .then((resolved) => {
         if (cancelled) return;
         setAudio(resolved);
         if (resolved.source === 'preview' && resolved.previewUrl) setPreviewUrl(resolved.previewUrl);
-      },
-    );
-    getDemoAudioUri(`${current.track_id}:${current.segment_index}`).then((uri) => {
-      if (!cancelled) setDemoUri(uri);
-    });
+        // A real song never gets a generated stand-in: there is nothing to
+        // load, so leave uri null and let the unavailable state speak.
+        if (resolved.source === 'demo') {
+          getDemoAudioUri(`${current.track_id}:${current.segment_index}`)
+            .then((next) => {
+              if (!cancelled) setDemoUri(next);
+            })
+            .catch(() => undefined);
+        }
+      })
+      .catch(() => undefined);
     ensureEnrichment({
       trackId: current.track_id,
       title: current.title,
       artist: current.artist,
       album: current.album,
       durationMs: current.duration_ms,
-    }).then((row) => {
-      if (cancelled) return;
-      setEnrichment(row);
-      if (row?.lyrics_plain && row.instrumental !== 1) {
-        setPromptLine(pickPromptLine(row.lyrics_plain, `${current.track_id}:${current.segment_index}`));
-        setLyricStatus('ready');
-      } else {
-        setLyricStatus('miss');
-      }
-    });
+    })
+      .then((row) => {
+        if (cancelled) return;
+        setEnrichment(row);
+        setOffsetMs(Math.max(0, row?.offset_ms ?? 0));
+        // Synced lines are the only usable prompt; plain text cannot be
+        // timed to the audio and must never be dressed up as a bar.
+        setLyricStatus(row && row.instrumental !== 1 && row.lyrics_synced ? 'ready' : 'miss');
+      })
+      .catch(() => {
+        if (!cancelled) setLyricStatus('miss');
+      });
     return () => {
       cancelled = true;
     };
   }, [current?.track_id, current?.segment_index]);
 
-
-  const cycleOrder = useCallback(() => {
-    setOrder((value) => {
-      const next = ORDER_MODES[(ORDER_MODES.indexOf(value) + 1) % ORDER_MODES.length];
-      setSetting('review.order', next);
-      setQueue(buildQueue(next));
-      setActiveDeck(getActiveDeck());
-      setIndex(0);
-      setPhase('listen');
-      setPlaying(false);
-      setElapsedMs(0);
-      setDone(0);
-      setFlagged(false);
-      return next;
-    });
-  }, []);
-
-  const toggleMode = useCallback(() => {
-    setMode((value) => {
-      const next = value === 'lyrics' ? 'id' : 'lyrics';
-      setSetting('review.mode', next);
-      return next;
-    });
-  }, []);
-
-
-  // The window inside the 30s preview that this card always hears.
-  const snippetOffsetSec = useMemo(() => {
-    if (!current) return 0;
-    const windowSec = Math.max(1, PREVIEW_SECONDS - snippetSeconds);
-    return stableHash(`${current.track_id}:${current.segment_index}`) % windowSec;
-  }, [current, snippetSeconds]);
-
-  // A preview is a 30s MP3, so the snippet is a window inside it: seek on the
-  // rising edge, play natively, let the timer stop at snippetSeconds. The same
-  // card always hears the same window; different cards land elsewhere.
+  // Start / resume / swap. Pausing keeps the position; resuming continues it.
   useEffect(() => {
-    if (currentUri.current !== uri) {
-      currentUri.current = uri;
-      started.current = false;
-    }
+    if (!uri) return;
     if (!playing) {
-      started.current = false;
-      stopPlayback();
+      pausePlayback();
       return;
     }
-    if (started.current || !uri) return;
-    started.current = true;
-    playSource(uri, snippetOffsetSec);
-  }, [playing, playback.isLoaded, uri, snippetOffsetSec]);
-
-  useEffect(() => {
-    const tick = 100;
-    if (playing) {
-      timer.current = setInterval(() => {
-        setElapsedMs((value) => {
-          const next = value + tick;
-          if (next >= snippetSeconds * 1000) {
-            setPlaying(false);
-            return snippetSeconds * 1000;
-          }
-          return next;
-        });
-      }, tick);
+    if (sourceRef.current !== uri) {
+      sourceRef.current = uri;
+      playSource(uri, snippetOffsetSec);
+      return;
     }
-    return () => {
-      if (timer.current) clearInterval(timer.current);
-      timer.current = null;
-    };
-  }, [playing, snippetSeconds]);
+    if (playback.isLoaded && playback.uri === uri) {
+      resumePlayback();
+      return;
+    }
+    // Paused before the file finished loading: there is no position to keep,
+    // so fall back to the top of this card's window.
+    playSource(uri, snippetOffsetSec);
+  }, [playing, uri, snippetOffsetSec, playback.isLoaded, playback.uri]);
+
+  // The window ends when the audio says so — never on a wall clock that was
+  // already running while the file was still loading.
+  useEffect(() => {
+    if (!playing || !uri) return;
+    if (playback.uri !== uri || !playback.isLoaded) return;
+    if (playback.currentTime >= snippetOffsetSec + config.snippet - 0.05) {
+      pausePlayback();
+      setPlaying(false);
+    }
+  }, [
+    playing,
+    uri,
+    playback.uri,
+    playback.isLoaded,
+    playback.currentTime,
+    snippetOffsetSec,
+    config.snippet,
+  ]);
+
+  // A preview that errors is dead for this device: drop the cached row so the
+  // next attempt re-resolves. Real songs then report no audio, demo cards
+  // keep their tone.
+  useEffect(() => {
+    if (!playback.error || !previewUrl || !current) return;
+    deletePreview(current.track_id);
+    const fallback = getAudioIdentity(current.track_id)?.source === 'demo' ? 'demo' : 'unavailable';
+    setPreviewFailed(true);
+    setPreviewUrl(null);
+    setAudio((prev) => (prev ? { ...prev, source: fallback, previewUrl: null } : prev));
+  }, [playback.error, previewUrl, current?.track_id]);
+
+  useEffect(() => () => stopPlayback(), []);
+
+  // Graded cards are saved, but a stray back tap should not silently abandon
+  // the rest of the queue. Once the queue is finished there is nothing left to
+  // protect, so the done screen navigates freely.
+  usePreventRemove(done > 0 && current !== null, ({ repeat }) => {
+    Alert.alert(
+      'End session?',
+      `${done} graded card${done === 1 ? '' : 's'} saved. The rest stay due.`,
+      [
+        { text: 'Keep going', style: 'cancel' },
+        { text: 'End session', style: 'destructive', onPress: repeat },
+      ],
+    );
+  });
 
   const grade = useCallback(
     (value: Grade) => {
@@ -226,15 +240,47 @@ export default function ReviewScreen() {
         trackId: current.track_id,
         segmentIndex: current.segment_index,
         grade: value,
-        audioSource: audio?.source === 'preview' && !flagged ? 'preview' : 'demo',
-        strategy,
+        audioSource:
+          audio?.source === 'preview' && !flagged
+            ? 'preview'
+            : audio?.source === 'unavailable'
+              ? 'unavailable'
+              : 'demo',
+        strategy: getSegmentStrategy(),
         now: new Date(),
       });
       setDone((n) => n + 1);
       setIndex((i) => i + 1);
     },
-    [current, phase, audio, flagged, strategy],
+    [current, phase, audio, flagged],
   );
+
+  const songPositionMs = playback.currentTime * 1000 + offsetMs;
+  const syncedPrompt = useMemo(() => {
+    if (
+      config.mode !== 'lyrics' ||
+      audio?.source !== 'preview' ||
+      !previewUrl ||
+      !playback.isLoaded ||
+      playback.uri !== uri ||
+      !enrichment?.lyrics_synced
+    ) {
+      return null;
+    }
+    return pickSyncedBlock(enrichment.lyrics_synced, songPositionMs, config.lines);
+  }, [
+    config.mode,
+    config.lines,
+    audio?.source,
+    previewUrl,
+    playback.isLoaded,
+    playback.uri,
+    uri,
+    enrichment?.lyrics_synced,
+    songPositionMs,
+  ]);
+
+  const promptLines = syncedPrompt ? syncedPrompt.split('\n') : [];
 
   if (!current) {
     return (
@@ -293,8 +339,34 @@ export default function ReviewScreen() {
 
   const card = parseCardPayload(current.payload);
   const previews = previewSchedule(card, new Date());
-  const progress = elapsedMs / (snippetSeconds * 1000);
-  const remaining = Math.max(0, Math.ceil(snippetSeconds - elapsedMs / 1000));
+  const elapsedMs = Math.max(
+    0,
+    Math.min(
+      playback.uri === uri && playback.isLoaded
+        ? Math.round((playback.currentTime - snippetOffsetSec) * 1000)
+        : 0,
+      config.snippet * 1000,
+    ),
+  );
+  const progress = elapsedMs / (config.snippet * 1000);
+  const remaining = Math.max(0, Math.ceil(config.snippet - elapsedMs / 1000));
+  const windowEnd = snippetOffsetSec + config.snippet;
+  const synced = Boolean(syncedPrompt) && !previewFailed;
+
+  const togglePlay = () => {
+    if (playing) {
+      setPlaying(false);
+      return;
+    }
+    if (elapsedMs >= config.snippet * 1000 - 200) seekPlayback(snippetOffsetSec);
+    setPlaying(true);
+  };
+
+  const nudgeOffset = (deltaMs: number) => {
+    const next = Math.max(0, offsetMs + deltaMs);
+    setOffsetMs(next);
+    setLyricsOffset(current.track_id, next);
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
@@ -307,7 +379,7 @@ export default function ReviewScreen() {
           alignItems: 'center',
           borderBottomWidth: 1,
           borderBottomColor: t.line,
-          paddingBottom: spacing.md,
+          paddingBottom: spacing.sm,
         }}
       >
         <A11yPressable
@@ -331,21 +403,26 @@ export default function ReviewScreen() {
           label="Report wrong song audio"
           onPress={() => {
             flagAudioMatch(current.track_id);
+            flagPreview(current.track_id);
+            const fallback = getAudioIdentity(current.track_id)?.source === 'demo' ? 'demo' : 'unavailable';
             setFlagged(true);
             setPreviewUrl(null);
             setAudio((prev) =>
               prev
-                ? { ...prev, previewUrl: null, source: 'demo', flagged: true }
+                ? { ...prev, previewUrl: null, source: fallback, flagged: true }
                 : {
                     previewUrl: null,
                     previewDurationSec: 0,
                     flagged: true,
-                    source: 'demo',
+                    source: fallback,
+                    openUrl: audio?.openUrl ?? null,
                   },
             );
             Alert.alert(
               'Noted',
-              'Wrong match flagged on this device. You will hear demo audio for this card.',
+              fallback === 'demo'
+                ? 'Preview blocked on this device. You will hear the demo tone.'
+                : 'Preview blocked on this device. No audio will play for this song.',
             );
           }}
           style={{ height: target, minWidth: target, justifyContent: 'center' }}
@@ -356,76 +433,27 @@ export default function ReviewScreen() {
         </A11yPressable>
       </View>
 
-      <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.lg, flex: 1 }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 6,
+          paddingHorizontal: spacing.lg,
+          paddingTop: spacing.sm,
+        }}
+      >
+        <Ionicons name="lock-closed" size={10} color={t.faint} />
+        <Text
+          numberOfLines={1}
+          style={{ color: t.faint, fontSize: 9, fontFamily: 'Menlo', letterSpacing: 1.2 }}
+        >
+          {sessionFacts(config.deck, config.mode, config.order, config.snippet, config.lines)}
+        </Text>
+      </View>
+
+      <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md, flex: 1 }}>
         <View style={{ alignItems: 'center' }}>
-          <View style={{ flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md }}>
-            <A11yPressable
-              label="Toggle lyrics mode"
-              onPress={toggleMode}
-              style={{
-                paddingVertical: 5,
-                paddingHorizontal: spacing.md,
-                borderRadius: radius.sm,
-                borderWidth: 1,
-                borderColor: t.line,
-              }}
-            >
-              <Text style={{ color: t.faint, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 1.4 }}>
-                MODE · {mode === 'lyrics' ? 'LYRICS' : 'SONG ID'}
-              </Text>
-            </A11yPressable>
-            <A11yPressable
-              label={`Order: ${order}. Tap to cycle`}
-              onPress={cycleOrder}
-              style={{
-                paddingVertical: 5,
-                paddingHorizontal: spacing.md,
-                borderRadius: radius.sm,
-                borderWidth: 1,
-                borderColor: t.line,
-              }}
-            >
-              <Text style={{ color: t.faint, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 1.4 }}>
-                ORDER · {order.toUpperCase()}
-              </Text>
-            </A11yPressable>
-            <A11yPressable
-              label={readOpen ? 'Hide lyrics' : 'Read lyrics'}
-              onPress={() => setReadOpen((value) => !value)}
-              style={{
-                paddingVertical: 5,
-                paddingHorizontal: spacing.md,
-                borderRadius: radius.sm,
-                borderWidth: 1,
-                borderColor: readOpen ? t.accent : t.line,
-              }}
-            >
-              <Text style={{ color: readOpen ? t.accent : t.faint, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 1.4 }}>
-                READ
-              </Text>
-            </A11yPressable>
-            {activeDeck ? (
-              <A11yPressable
-                label={`Deck ${activeDeck.name}. Tap to manage`}
-                onPress={() => router.push('/decks')}
-                style={{
-                  paddingVertical: 5,
-                  paddingHorizontal: spacing.md,
-                  borderRadius: radius.sm,
-                  borderWidth: 1,
-                  borderColor: t.accent,
-                }}
-              >
-                <Text
-                  numberOfLines={1}
-                  style={{ color: t.accent, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 1.4, maxWidth: 130 }}
-                >
-                  DECK · {activeDeck.name.toUpperCase()}
-                </Text>
-              </A11yPressable>
-            ) : null}
-          </View>
-          {phase === 'listen' && mode === 'lyrics' && lyricStatus === 'ready' ? (
+          {phase === 'listen' && config.mode === 'lyrics' && promptLines.length > 0 ? (
             <View style={{ alignItems: 'center', paddingHorizontal: spacing.sm }}>
               <Text
                 style={{
@@ -435,20 +463,24 @@ export default function ReviewScreen() {
                   letterSpacing: 2.4,
                 }}
               >
-                NAME THE SONG FROM THE LINE
+                {synced ? 'BAR IN SYNC · AUDIO' : 'NAME THE SONG FROM THE BAR'}
               </Text>
-              <Text
-                style={{
-                  color: t.ink,
-                  fontSize: 19,
-                  lineHeight: 30,
-                  fontWeight: '600',
-                  textAlign: 'center',
-                  marginTop: spacing.md,
-                }}
-              >
-                “{promptLine}”
-              </Text>
+              <View style={{ marginTop: spacing.md, gap: 2 }}>
+                {promptLines.map((line, index) => (
+                  <Text
+                    key={`${index}:${line}`}
+                    style={{
+                      color: synced && index > 0 ? t.muted : t.ink,
+                      fontSize: 19,
+                      lineHeight: 30,
+                      fontWeight: synced && index === 0 ? '800' : '600',
+                      textAlign: 'center',
+                    }}
+                  >
+                    {line}
+                  </Text>
+                ))}
+              </View>
               <Text
                 style={{
                   color: t.faint,
@@ -458,8 +490,30 @@ export default function ReviewScreen() {
                   marginTop: spacing.md,
                 }}
               >
-                CACHED LYRICS · LRCLIB
+                {synced ? 'SYNCED · LRCLIB' : 'CACHED LYRICS · LRCLIB'}
               </Text>
+              {synced ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: spacing.sm }}>
+                  <Text style={{ color: t.faint, fontSize: 8, fontFamily: 'Menlo', letterSpacing: 1.2 }}>
+                    SYNC
+                  </Text>
+                  <Chip label="−5s" onPress={() => nudgeOffset(-5000)} />
+                  <Chip label="−1s" onPress={() => nudgeOffset(-1000)} />
+                  <Text
+                    style={{
+                      color: t.muted,
+                      fontSize: 10,
+                      fontFamily: 'Menlo',
+                      minWidth: 38,
+                      textAlign: 'center',
+                    }}
+                  >
+                    +{(offsetMs / 1000).toFixed(1)}s
+                  </Text>
+                  <Chip label="+1s" onPress={() => nudgeOffset(1000)} />
+                  <Chip label="+5s" onPress={() => nudgeOffset(5000)} />
+                </View>
+              ) : null}
             </View>
           ) : phase === 'listen' ? (
             <MysteryArtwork size={120} />
@@ -479,10 +533,37 @@ export default function ReviewScreen() {
           >
             {phase === 'listen' ? 'Unknown track' : current.title}
           </Text>
-          {phase === 'listen' && mode === 'lyrics' && lyricStatus === 'miss' ? (
+          {phase === 'listen' && config.mode === 'lyrics' && promptLines.length === 0 ? (
             <Text style={{ color: t.faint, fontSize: 9, fontFamily: 'Menlo', letterSpacing: 1.6, marginTop: 6 }}>
-              LYRICS UNAVAILABLE · SONG ID
+              {lyricStatus === 'loading'
+                ? 'SYNCED LYRICS · LOADING'
+                : 'SYNCED LYRICS UNAVAILABLE · SONG ID'}
             </Text>
+          ) : null}
+          {phase === 'listen' ? (
+            <A11yPressable
+              label={readOpen ? 'Hide the full lyrics' : 'Read the full lyrics'}
+              onPress={() => setReadOpen((value) => !value)}
+              style={{
+                marginTop: spacing.sm,
+                paddingVertical: 5,
+                paddingHorizontal: spacing.md,
+                borderRadius: radius.sm,
+                borderWidth: 1,
+                borderColor: readOpen ? t.accent : t.line,
+              }}
+            >
+              <Text
+                style={{
+                  color: readOpen ? t.accent : t.faint,
+                  fontSize: 9,
+                  fontFamily: 'Menlo',
+                  letterSpacing: 1.4,
+                }}
+              >
+                {readOpen ? 'HIDE LYRICS' : 'READ LYRICS'}
+              </Text>
+            </A11yPressable>
           ) : null}
           {phase === 'listen' && readOpen ? (
             <View style={{ maxHeight: 146, width: '100%', marginTop: spacing.md }}>
@@ -504,21 +585,21 @@ export default function ReviewScreen() {
               </Text>
               {current.album ? (
                 <>
-                <Text style={{ color: t.faint, fontSize: 13, marginTop: 2 }}>{current.album}</Text>
-                <Text
-                  style={{ color: t.faint, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 1.4, marginTop: 6 }}
-                >
-                  {formatDuration(current.duration_ms)}
-                  {releaseYear(current.release_date) ? ` · ${releaseYear(current.release_date)}` : ''}
-                  {' · ADDED '}
-                  {formatDate(current.added_at)}
-                </Text>
-                <Text
-                  style={{ color: t.faint, fontSize: 8, fontFamily: 'Menlo', letterSpacing: 1.2, marginTop: 6 }}
-                >
-                  STABILITY {card.stability.toFixed(1)}D · DIFFICULTY {card.difficulty.toFixed(1)} · REPS {card.reps} · LAPSES {card.lapses} · DUE {formatDate(card.due)}
-                </Text>
-              </>
+                  <Text style={{ color: t.faint, fontSize: 13, marginTop: 2 }}>{current.album}</Text>
+                  <Text
+                    style={{ color: t.faint, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 1.4, marginTop: 6 }}
+                  >
+                    {formatDuration(current.duration_ms)}
+                    {releaseYear(current.release_date) ? ` · ${releaseYear(current.release_date)}` : ''}
+                    {' · ADDED '}
+                    {formatDate(current.added_at)}
+                  </Text>
+                  <Text
+                    style={{ color: t.faint, fontSize: 8, fontFamily: 'Menlo', letterSpacing: 1.2, marginTop: 6 }}
+                  >
+                    STABILITY {card.stability.toFixed(1)}D · DIFFICULTY {card.difficulty.toFixed(1)} · REPS {card.reps} · LAPSES {card.lapses} · DUE {formatDate(card.due)}
+                  </Text>
+                </>
               ) : null}
               <A11yPressable
                 label="Toggle lyrics and credits"
@@ -582,7 +663,7 @@ export default function ReviewScreen() {
               ) : null}
             </>
           )}
-          {audio?.source === 'demo' && !flagged && (
+          {audio?.source === 'demo' && !flagged && !audio?.flagged ? (
             <Text
               style={{
                 color: t.faint,
@@ -592,9 +673,84 @@ export default function ReviewScreen() {
                 marginTop: 6,
               }}
             >
-              DEMO AUDIO
+              DEMO TONE
             </Text>
-          )}
+          ) : null}
+          {audio?.source === 'unavailable' ? (
+            <View style={{ alignItems: 'center', marginTop: spacing.sm }}>
+              <Text
+                style={{
+                  color: t.hard,
+                  fontSize: 9,
+                  letterSpacing: 1.5,
+                  fontFamily: 'Menlo',
+                }}
+              >
+                REAL AUDIO UNAVAILABLE
+              </Text>
+              {audio.openUrl ? (
+                <A11yPressable
+                  label="Open this song in Spotify"
+                  onPress={() => {
+                    if (audio.openUrl) void Linking.openURL(audio.openUrl);
+                  }}
+                  style={{ marginTop: spacing.xs, padding: spacing.xs }}
+                >
+                  <Text
+                    style={{
+                      color: t.accent,
+                      fontSize: 10,
+                      letterSpacing: 1.4,
+                      fontFamily: 'Menlo',
+                    }}
+                  >
+                    OPEN IN SPOTIFY →
+                  </Text>
+                </A11yPressable>
+              ) : null}
+            </View>
+          ) : null}
+          {flagged || audio?.flagged ? (
+            <Text
+              style={{
+                color: t.faint,
+                fontSize: 9,
+                letterSpacing: 1.5,
+                fontFamily: 'Menlo',
+                marginTop: 6,
+              }}
+            >
+              {audio?.source === 'demo' ? 'PREVIEW BLOCKED · DEMO' : 'PREVIEW BLOCKED'}
+            </Text>
+          ) : null}
+          {previewFailed ? (
+            <Text
+              style={{
+                color: t.again,
+                fontSize: 9,
+                letterSpacing: 1.2,
+                fontFamily: 'Menlo',
+                marginTop: 4,
+              }}
+            >
+              {audio?.source === 'demo'
+                ? 'PREVIEW FAILED · DEMO FOR THIS CARD'
+                : 'PREVIEW FAILED · NO AUDIO FOR THIS CARD'}
+            </Text>
+          ) : null}
+          {playback.error && !previewUrl ? (
+            <Text
+              style={{
+                color: t.again,
+                fontSize: 9,
+                letterSpacing: 1.2,
+                fontFamily: 'Menlo',
+                marginTop: 4,
+              }}
+            >
+              AUDIO ERROR · {playback.error}
+            </Text>
+          ) : null}
         </View>
 
         <View style={{ marginTop: spacing.lg }}>
@@ -605,8 +761,8 @@ export default function ReviewScreen() {
             onSeek={(fraction) => {
               // Fraction of the window, not of the whole 30s — the listen
               // stays inside the snippet this card is allowed to hear.
-              setElapsedMs(Math.round(fraction * snippetSeconds * 1000));
-              seekPlayback(snippetOffsetSec + fraction * snippetSeconds);
+              seekPlayback(snippetOffsetSec + fraction * config.snippet);
+              if (!playing) setPlaying(true);
             }}
           />
         </View>
@@ -621,8 +777,8 @@ export default function ReviewScreen() {
           }}
         >
           <A11yPressable
-            label={playing ? 'Pause snippet' : `Play snippet, ${snippetSeconds} seconds`}
-            onPress={() => setPlaying((v) => !v)}
+            label={playing ? 'Pause snippet' : `Play snippet, ${config.snippet} seconds`}
+            onPress={togglePlay}
             disabled={!uri}
             style={{
               width: 64,
@@ -641,8 +797,7 @@ export default function ReviewScreen() {
             label="Replay from the start of the window"
             onPress={() => {
               if (!uri) return;
-              setElapsedMs(0);
-              seekPlayback(snippetOffsetSec);
+              playSource(uri, snippetOffsetSec, true);
               setPlaying(true);
             }}
             disabled={!uri}
@@ -673,6 +828,18 @@ export default function ReviewScreen() {
             0:{String(remaining).padStart(2, '0')}
           </Text>
         </View>
+        <Text
+          style={{
+            color: t.faint,
+            fontSize: 8,
+            fontFamily: 'Menlo',
+            letterSpacing: 1.2,
+            textAlign: 'center',
+            marginTop: 2,
+          }}
+        >
+          WINDOW {clock(snippetOffsetSec)} → {clock(windowEnd)} OF {clock(PREVIEW_SECONDS)}
+        </Text>
       </View>
 
       <View
@@ -743,3 +910,28 @@ export default function ReviewScreen() {
   );
 }
 
+function Chip({ label, onPress }: { label: string; onPress: () => void }) {
+  const t = useTokens();
+  return (
+    <A11yPressable
+      label={label}
+      onPress={onPress}
+      style={{
+        paddingVertical: 3,
+        paddingHorizontal: 6,
+        borderRadius: radius.sm,
+        borderWidth: 1,
+        borderColor: t.line,
+      }}
+    >
+      <Text style={{ color: t.muted, fontSize: 9, fontFamily: 'Menlo', letterSpacing: 0.6 }}>
+        {label}
+      </Text>
+    </A11yPressable>
+  );
+}
+
+function clock(seconds: number): string {
+  const value = Math.max(0, Math.round(seconds));
+  return `${Math.floor(value / 60)}:${String(value % 60).padStart(2, '0')}`;
+}
