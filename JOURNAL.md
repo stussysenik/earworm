@@ -461,3 +461,158 @@ compile: HTTP 200) — none of it has been seen on a phone (Mullvad; CoreDevice
   are validated on a device build only. A store release is itself native, so
   end users sign in normally; the build is a local testing cost, not a product gap.
 - Undo: revert this commit.
+
+## 2026-11-16 — Drawing board: deck-first mock on the real constrained-todo system
+
+- Owner asked for prototypes on four open questions: Lyrics mode, deck
+  organisation, main page, always-reorderable tabs. Built one throwaway
+  interactive mock at `docs/mocks/2026-11-16-deck-first-ia/` (`mock.html`,
+  `shot*.png`, `design.md`). No production code touched.
+- "constrained-todo design system by stussysenik" identified as the private
+  repo `stussysenik/constrained-todo`, not a local skill. Read its
+  design-system.md and tokens.ts through `gh api`. My first mock guessed the
+  rules and used cards; the real system forbids cards, so that draft was
+  overwritten in the same change — space and hairlines now carry separation.
+- Proposals recorded: main page = one 56pt due numeral + one verb (drops
+  "in rotation" and "weakest", which duplicated Decks and Stats); decks =
+  one model with filter/playlist/weak as sources; tabs = stored order array
+  with long-press arrange; lyrics = synced → plain → song-id ladder on one card.
+- Visual verification: four screens rendered in Chrome, no console messages.
+  Expo Router tab reordering is **not** yet proven — docs check before code.
+- Ledger not edited: still unresolved whether `tasks/todo.md` or `DOCS.md#Tasks`
+  is this repo's ledger (owner's call, earlier entry).
+- Undo: delete `docs/mocks/2026-11-16-deck-first-ia/` and this entry.
+
+## 2026-11-16 — Drawing board extended to the whole app
+
+- Owner said "do it for the entire app". The same mock now covers all 16
+  screens: the four tabs plus arrange, session, three review states, artist,
+  album, track, new deck, settings, streak and login. Added an overview mode
+  that renders all sixteen at once (`shot-overview.png`).
+- The four decisions now propagate: setup owns the rules, review shows them as
+  a locked line and never edits them, track and reveal share one lyrics panel,
+  stats reads the review log, settings alone owns global changes, login is a gate.
+- Verification: all 16 pages activate and fill their inspector notes; zero
+  `.card` nodes; Chrome console clean after adding a `name` to the search field
+  (the overview clones had made 16 unnamed inputs).
+- Two helper calls were missing the `#` prefix and threw before the script
+  finished; fixed in place. No production code touched.
+- Undo: delete `docs/mocks/2026-11-16-deck-first-ia/` and these two entries.
+
+## 2026-11-16 — Production build slice 1: token layer
+
+- Plan written to `docs/superpowers/plans/2026-11-16-deck-first-production.md`;
+  seven slices tracked in `tasks/todo.md`. No commit: the owner's uncommitted
+  `index.tsx` / `review.tsx` edits are still in the tree.
+- `packages/ui/src/tokens.ts` rewritten onto the constrained-todo scales:
+  12 neutrals, 4pt grid, 8 type sizes to 56pt, 44pt control, 1px hairline.
+  Export names kept, so the whole app swaps at once with no second theme and
+  no `theme.tsx` change — that is why the file was left alone.
+- Light canvas `#fcfcfc` and dark `#000000`; accent stays earworm blue as the
+  single re-skin surface. Splash hexes in `app.json` follow the new paper/black.
+- contrast test re-pinned: 14 tests. Accent on light paper now measures above
+  AA-normal (4.5) rather than sitting below it, so the old "3:1 only" rule was
+  replaced, not silently kept.
+- Verification: `pnpm typecheck` clean in all four packages; `pnpm test` 82/82
+  green (46 core, 22 spotify, 14 ui).
+- Undo: revert `packages/ui/src/*`, `apps/mobile/app.json` and this entry.
+
+## 2026-11-16 — Production build slice 2: shared primitives
+
+- Added `apps/mobile/src/components/ui/`: `Numeral` (56pt tabular + quiet
+  label), `Hairline` (the only divider), `Row` (60pt noun/value row),
+  `Button` (solid/outline/quiet, 44pt, pressed and disabled handled once),
+  `Segments` (active value carried by a 2px accent underline).
+- `TrackArtwork.tsx` lost its generated HSL tile and its hardcoded paper hex;
+  the fallback is now a monochrome initials square on token surfaces. The
+  colour hash function went with it — generated colour was decoration.
+- Type check caught a wrong token name (`typeScale.label`); fixed to `small`
+  before the gate. Verification: `pnpm typecheck` clean in all four packages.
+- Undo: delete `apps/mobile/src/components/ui/` and revert `TrackArtwork.tsx`.
+
+## 2026-11-16 — Production build slice 3: Today and deck sources
+
+- The three pure derivations (`deckSource`, `promptRung`, `normalizeTabOrder`)
+  live in `packages/core/src/derived.ts`, not in app libs: `apps/mobile` has no
+  test runner, and core does. This is a deviation from the plan's file list and
+  keeps the logic testable without adding a second test stack. 7 new tests.
+- `lib/decks.ts` re-exports `deckSource`, adds `sourceGlyph` and `dueForDeck`.
+  The per-deck number comes from `getDueCards` with that deck's filter — the
+  same queue a tap will study, not a decorative count.
+- Today rewritten on `Numeral`/`Button`/`Row`: one numeral, one verb, deck
+  shortcuts. This deliberately supersedes the owner's commented-out fact lines;
+  the number they hid was duplicated information. Decks rewritten with one
+  model and a source segment (all/filter/playlist/weak); the builder keeps its
+  filters and drops its dead source chips.
+- Verification: `pnpm typecheck` clean; `pnpm test` 89/89 green (53 core, 14 ui,
+  22 spotify). No schema migration was needed.
+- Undo: revert `packages/core/src/derived.ts`, `index.ts`, `lib/decks.ts` and
+  both screen files.
+
+## 2026-11-16 — Production build slice 4: session and the lyric ladder
+
+- `session.tsx` rewritten on `Numeral`/`Segments`/`Row`/`Button`. Every rule is
+  still editable only here; the exact due count is shown before start. Chips
+  with four different visual meanings became one segmented control with the
+  active value carried by a 2px accent underline.
+- `review.tsx` now renders the synced → plain → song-id ladder with the active
+  rung and its reason. The rung comes from `promptRung` over existing state, so
+  no lyric data or fallback behaviour changed. The locked fact line was
+  restored — it is the one sentence that says why the loop cannot drift, and
+  the approved mock carries it. This supersedes the owner's comment-out.
+- Verification: `pnpm typecheck` clean in all four packages.
+- Undo: revert `apps/mobile/src/app/session.tsx` and `review.tsx`.
+
+## 2026-11-16 — Production build slice 5: remaining screens onto the system
+
+- Removed the Menlo voice from all 11 remaining screens; the type ramp now
+  resolves to the system stack. Drift check: zero hardcoded hex and zero Menlo
+  literals under `apps/mobile/src`.
+- `stats.tsx` rewritten as the reference screen: 56pt retention numeral,
+  hairline-separated neutral bars, weakest rows without tiles.
+- The four strict card containers are gone: streak's month panel, track's audio
+  and lyrics panels, login's no-client-ID panel. Each is now a hairline plus
+  space. Remaining radii belong to controls (buttons, inputs, artwork), not
+  section containers.
+- Verification: `pnpm typecheck` clean. Raw font sizes outside the ramp remain
+  in the older screens — recorded debt, not silently called clean.
+- Undo: revert the 11 screen files touched in this slice.
+
+## 2026-11-16 — Production build slices 6–7: tab order and verification
+
+- `lib/tabOrder.ts` stores `tabs.order` in `meta`; `normalizeTabOrder` (core)
+  drops unknown/duplicate routes and appends missing defaults. `(tabs)/_layout.tsx`
+  renders `<Tabs.Screen>` from that array; new `/arrange` form sheet moves tabs
+  with up/down/reset, reached by long-press or Settings → arrange tabs. Routes
+  themselves did not move. Expo SDK 58 docs have no tab-reorder API, so render
+  order is the mechanism — it is **not** yet watched in a running app.
+- Verification, numbered: 1 PASS — `pnpm typecheck` clean in all four packages.
+  2 PASS — `pnpm test` 89/89 (53 core, 22 spotify, 14 ui). 3 PASS — iOS bundle
+  exported (4.1MB hbc). 4 FAIL — `expo lint` had no config; it installed one,
+  then reported 25 hook errors and 36 warnings, all in older files and mostly
+  `setState` in effects. One error in the new tab layout was fixed; the rest are
+  recorded debt, not a clean bill. 5 FAIL — web export cannot resolve the
+  `expo-sqlite` wasm module (pre-existing); no simulator or phone is attached,
+  so the rendered tab order and the new screens have no on-device visual pass.
+- Docs updated in the same change: `docs/interaction-states.md` §7, the mock's
+  `design.md` production status, and the ledger. Slice 7 stays unchecked.
+- `expo lint` added `eslint.config.js`, eslint devDependencies and lockfile
+  entries as a side effect of running the repo's documented command.
+- No commit: the owner's uncommitted edits are still in the tree.
+- Undo: revert slices 6–7 and the lint config; `tasks/todo.md` and journal
+  entries stay as the record.
+
+## 2026-11-16 — Ship: deck-first build pushed to origin/main
+
+- Owner directive: push the open changes so the tree stops carrying an unmerged
+  feature. No code changed in this step — the seven slices above are the work.
+- Supersedes the "no commit" notes in those slice entries: the owner's edited
+  `index.tsx` / `review.tsx` facts were deliberately replaced by slices 3 and 4.
+- Verification re-run before commit: `pnpm typecheck` clean in all four packages;
+  `pnpm test` 89/89 (53 core, 22 spotify, 14 ui). Slice 7's lint FAIL (25
+  pre-existing hook errors) and web-bundle FAIL (`expo-sqlite` wasm) stay
+  recorded debt — this commit does not claim them green. Device visual pass is
+  still blocked: no simulator or phone attached.
+- Committed as six logical commits (core derivations, tokens/primitives, screens,
+  tab order, lint config, record) and pushed to `origin/main`.
+- Undo: revert those six commits.

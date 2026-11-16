@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<!-- EARWORM — full application mock on the real constrained-todo system.
+     Throwaway: nothing production imports this. Read 2026-11-16 from the private
+     repo github.com/stussysenik/constrained-todo (design-system.md, tokens.ts).
+     earworm keeps its blue as the single accent; every other value is system. -->
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Earworm — full app on constrained-todo</title>
+<style>
+  /* ── tokens, copied from packages/design/src/tokens.ts ─────────────── */
+  :root[data-theme="light"]{
+    --canvas:#fcfcfc; --surface:#f8f8f8; --surface2:#f1f1f1;
+    --border:#e1e1e1; --borderStrong:#bbbbbb;
+    --text:#1c1c1c; --textMuted:#646464; --textSubtle:#8d8d8d;
+    --inverse:#1c1c1c; --onInverse:#fcfcfc;
+    --accent:#0078bf; --onAccent:#ffffff; --focus:#0078bf;
+    --board:#e9e9e9; --boardPanel:#f8f8f8;
+  }
+  :root[data-theme="dark"]{
+    --canvas:#000000; --surface:#0a0a0a; --surface2:#111111;
+    --border:#272727; --borderStrong:#4d4d4d;
+    --text:#f2f2f2; --textMuted:#b4b4b4; --textSubtle:#8f8f8f;
+    --inverse:#f2f2f2; --onInverse:#000000;
+    --accent:#5ec8e5; --onAccent:#000000; --focus:#5ec8e5;
+    --board:#000000; --boardPanel:#0a0a0a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--board)}
+  body{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;color:var(--text);min-width:1500px}
+  button,input{font:inherit;color:inherit}
+  .track{font-variant-numeric:tabular-nums}
+  .label{font-size:11px;line-height:14px;letter-spacing:.7px;font-weight:500;color:var(--textSubtle)}
+  .caption{font-size:12px;line-height:16px;letter-spacing:.2px;color:var(--textMuted)}
+  .body{font-size:15px;line-height:21px;color:var(--text)}
+  .title{font-size:17px;line-height:24px;letter-spacing:-.2px;font-weight:500}
+  .heading{font-size:22px;line-height:28px;letter-spacing:-.4px;font-weight:500}
+  .statement{font-size:26px;line-height:32px;letter-spacing:-.6px;font-weight:400}
+  .numeral{font-size:56px;line-height:60px;letter-spacing:-2.8px;font-weight:500;font-variant-numeric:tabular-nums}
+  .glyphmark{font-size:64px;line-height:70px;letter-spacing:-3.2px;font-weight:300}
+
+  .topbar{height:46px;display:flex;align-items:center;gap:16px;padding:0 24px;
+    border-bottom:1px solid var(--border);font-size:11px;letter-spacing:.7px;color:var(--textMuted)}
+  .topbar b{font-size:13px;font-weight:600;letter-spacing:-.2px;color:var(--text)}
+  .topbar .sep{flex:1}
+  .topbar button{border:1px solid var(--border);border-radius:4px;background:none;padding:6px 12px;
+    font-size:11px;letter-spacing:.7px;cursor:pointer;color:var(--textMuted)}
+  .topbar button.on{background:var(--inverse);color:var(--onInverse)}
+  .toggle{display:flex;border:1px solid var(--border);border-radius:4px;overflow:hidden}
+  .toggle button{border:0;border-radius:0}
+
+  .board{display:grid;grid-template-columns:320px 430px 380px;gap:24px;padding:24px;align-items:start}
+  .rail{border-top:1px solid var(--border);padding-top:12px}
+  .rail h2{font-size:11px;line-height:14px;letter-spacing:.7px;font-weight:500;color:var(--textSubtle);margin-bottom:10px}
+  .intro{font-size:12px;line-height:17px;color:var(--textMuted);margin-bottom:14px}
+  .intro b{color:var(--text);font-weight:500}
+  .intro cite{font-style:normal;color:var(--accent)}
+  .q{display:flex;gap:8px;align-items:baseline;padding:6px 0;border-top:1px solid var(--border);
+    font-size:12px;color:var(--textMuted);cursor:pointer}
+  .q:first-of-type{border-top:0}
+  .q i{font-style:normal;font-size:11px;letter-spacing:.7px;color:var(--textSubtle);flex:0 0 20px}
+  .q.on{color:var(--text);font-weight:500}
+  .q.on i{color:var(--accent)}
+  .qgroup{margin-top:16px}
+
+  .phonecol{display:flex;flex-direction:column;align-items:center;gap:12px}
+  .phone{width:390px;height:844px;border-radius:56px;background:#000;padding:12px;
+    box-shadow:0 30px 70px rgba(0,0,0,.45), inset 0 0 0 2px #1a1a1a}
+  .screen{position:relative;width:100%;height:100%;border-radius:44px;background:var(--canvas);overflow:hidden}
+  .notch{position:absolute;top:12px;left:50%;transform:translateX(-50%);width:120px;height:30px;background:#000;border-radius:20px;z-index:40}
+  .statusbar{position:absolute;top:0;left:0;right:0;height:48px;display:flex;align-items:center;
+    justify-content:space-between;padding:0 26px;font-size:13px;font-weight:600;z-index:30}
+  .page{position:absolute;inset:48px 0 0 0;display:none;flex-direction:column;overflow:hidden}
+  .page.on{display:flex}
+  .scroll{flex:1;overflow-y:auto;padding:0 24px 24px;scrollbar-width:none}
+  .scroll::-webkit-scrollbar{display:none}
+
+  .apphead{display:flex;align-items:center;justify-content:space-between;height:52px;
+    padding:0 24px;border-bottom:1px solid var(--border)}
+  .wordmark{font-size:17px;line-height:24px;letter-spacing:-.4px;font-weight:600}
+  .wordmark em{font-style:normal;color:var(--accent)}
+  .headtools{display:flex;align-items:center;gap:8px}
+  .streak{height:44px;min-width:44px;padding:0 8px;display:flex;align-items:center;justify-content:center;
+    gap:4px;border:0;background:none;font-size:15px;font-weight:500;font-variant-numeric:tabular-nums;cursor:pointer}
+  .streak span{font-size:11px;letter-spacing:.7px;color:var(--textSubtle)}
+  .iconbtn{width:44px;height:44px;border:0;background:none;color:var(--textMuted);cursor:pointer;display:flex;align-items:center;justify-content:center}
+  .iconbtn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+
+  .chapter{font-size:11px;line-height:14px;letter-spacing:.7px;font-weight:500;color:var(--textSubtle);margin:24px 0 8px}
+  .hero{padding:20px 0 4px;border-bottom:1px solid var(--border)}
+  .hero .quiet{font-size:11px;line-height:14px;letter-spacing:.7px;color:var(--textSubtle);margin-top:8px}
+  .hero .sub{font-size:13px;line-height:18px;letter-spacing:.1px;color:var(--textMuted);margin-top:12px}
+  .rowactions{padding:16px 0 8px}
+
+  .btn{min-height:44px;width:100%;border-radius:4px;border:1px solid var(--borderStrong);
+    background:none;font-size:13px;letter-spacing:.1px;font-weight:500;cursor:pointer;padding:0 16px}
+  .btn.solid{background:var(--inverse);color:var(--onInverse);border-color:var(--inverse)}
+  .btn.quiet{border-color:transparent;color:var(--textMuted)}
+  .btn:active{opacity:.72}
+  .btnrow{display:flex;gap:8px;margin-top:24px}
+
+  .rows .row{display:flex;align-items:center;gap:12px;min-height:60px;border-bottom:1px solid var(--border)}
+  .rows .row:last-child{border-bottom:0}
+  .glyph{width:22px;flex:0 0 22px;font-size:11px;letter-spacing:.7px;color:var(--textSubtle)}
+  .rowmeta{flex:1;min-width:0}
+  .rowmeta b{display:block;font-size:15px;line-height:21px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rowmeta span{font-size:11px;line-height:14px;letter-spacing:.7px;color:var(--textSubtle)}
+  .value{font-size:15px;font-weight:500;font-variant-numeric:tabular-nums}
+  .arrow{color:var(--textSubtle);font-size:15px}
+
+  .segments{display:flex;border-bottom:1px solid var(--border);margin-top:16px}
+  .segments button{flex:1;min-height:44px;border:0;border-bottom:2px solid transparent;background:none;
+    font-size:11px;letter-spacing:.7px;color:var(--textMuted);cursor:pointer}
+  .segments button.on{color:var(--text);border-bottom-color:var(--accent);font-weight:500}
+  .note{font-size:11px;line-height:16px;letter-spacing:.3px;color:var(--textSubtle);margin:16px 0 0}
+
+  .search{display:flex;align-items:center;gap:8px;height:44px;border-bottom:1px solid var(--borderStrong);margin-top:16px}
+  .search svg{width:18px;height:18px;stroke:var(--textSubtle);fill:none;stroke-width:1.5}
+  .search input{flex:1;border:0;background:none;outline:none;font-size:15px;min-width:0}
+  .azrail{position:absolute;right:2px;top:64px;bottom:16px;display:flex;flex-direction:column;
+    justify-content:center;gap:0;z-index:6}
+  .azrail span{font-size:9px;line-height:12px;color:var(--accent);text-align:center;width:16px;cursor:pointer}
+  .azrail span.off{color:var(--textSubtle);opacity:.3;cursor:default}
+
+  .tile{width:44px;height:44px;flex:0 0 44px;border:1px solid var(--border);border-radius:4px;
+    background:var(--surface);display:flex;align-items:center;justify-content:center;
+    font-size:13px;font-weight:500;letter-spacing:-.2px;color:var(--textMuted)}
+  .tile.lg{width:132px;height:132px;font-size:34px;border-radius:4px}
+  .tile.xl{width:200px;height:200px;font-size:52px;border-radius:4px}
+  .artcenter{display:flex;justify-content:center;padding:24px 0 16px}
+
+  .bar{display:flex;align-items:center;gap:12px;min-height:36px}
+  .barlabel{width:56px;flex:0 0 56px;font-size:11px;letter-spacing:.7px;color:var(--textMuted)}
+  .bartrack{flex:1;height:6px;background:var(--surface2)}
+  .barfill{height:100%;background:var(--textMuted)}
+  .barval{width:30px;text-align:right;font-size:11px;font-variant-numeric:tabular-nums;color:var(--textMuted)}
+
+  .statgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
+  .stat{padding:12px 0;border-bottom:1px solid var(--border)}
+  .stat .label{margin-bottom:4px}
+  .stat b{font-size:22px;line-height:28px;letter-spacing:-.4px;font-weight:500;font-variant-numeric:tabular-nums}
+  .stat b small{font-size:13px;color:var(--textMuted);font-weight:400}
+
+  .tabbar{position:absolute;bottom:0;left:0;right:0;height:78px;background:var(--canvas);
+    border-top:1px solid var(--border);display:flex;padding:6px 8px 20px;z-index:25}
+  .tabbar button{flex:1;min-height:48px;background:none;border:0;color:var(--textSubtle);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+    font-size:11px;letter-spacing:.7px;cursor:pointer;border-radius:2px}
+  .tabbar button.on{color:var(--text);font-weight:500}
+  .tabbar button.sorting{color:var(--accent);background:var(--surface2)}
+  .tabbar svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+
+  .sheethead{display:flex;align-items:center;height:52px;padding:0 16px;border-bottom:1px solid var(--border)}
+  .sheethead .t{flex:1;text-align:center;font-size:11px;letter-spacing:.7px;color:var(--textMuted)}
+  .sortrow{display:flex;align-items:center;gap:12px;min-height:60px;border-bottom:1px solid var(--border)}
+  .grip{font-size:15px;color:var(--textSubtle);letter-spacing:-3px;width:18px}
+  .arrows{display:flex;gap:4px}
+  .arrows button{width:44px;height:44px;border:1px solid var(--border);border-radius:4px;background:none;font-size:15px;cursor:pointer}
+  .arrows button:disabled{opacity:.35}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .chip{min-height:44px;padding:0 14px;border:1px solid var(--border);border-radius:4px;background:none;
+    font-size:12px;color:var(--textMuted);cursor:pointer}
+  .chip.on{border-color:var(--accent);color:var(--accent);font-weight:500}
+
+  .revhead{display:flex;align-items:center;height:52px;gap:8px;padding:0 16px;border-bottom:1px solid var(--border)}
+  .revhead .c{flex:1;text-align:center;font-size:11px;letter-spacing:.7px;color:var(--textSubtle)}
+  .modeseg{display:flex;margin:16px 24px 0;border-bottom:1px solid var(--border)}
+  .modeseg button{flex:1;min-height:44px;border:0;border-bottom:2px solid transparent;background:none;
+    font-size:11px;letter-spacing:.7px;color:var(--textMuted);cursor:pointer}
+  .modeseg button.on{color:var(--text);border-bottom-color:var(--accent);font-weight:500}
+  .locked{font-size:11px;letter-spacing:.5px;color:var(--textSubtle);text-align:center;padding:12px 24px 0;line-height:16px}
+  .prompt{flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 24px;gap:20px}
+  .prompt.center{align-items:center;text-align:center}
+  .quote{font-size:26px;line-height:32px;letter-spacing:-.6px;font-weight:400;min-height:80px}
+  .ladder{width:100%}
+  .rung{display:flex;align-items:center;gap:12px;min-height:48px;border-top:1px solid var(--border);cursor:pointer}
+  .rung:last-child{border-bottom:1px solid var(--border)}
+  .rung .n{font-size:11px;letter-spacing:.7px;color:var(--textSubtle);flex:0 0 18px}
+  .rung .lbl{font-size:13px;letter-spacing:.1px;color:var(--textMuted);flex:1;text-align:left}
+  .rung .why{font-size:11px;line-height:14px;color:var(--textSubtle);text-align:right;max-width:130px}
+  .rung.active .lbl{color:var(--text);font-weight:500}
+  .rung.active{border-left:2px solid var(--accent);padding-left:8px;margin-left:-10px}
+  .rung.dead{opacity:.4}
+  .wave{display:flex;align-items:center;gap:3px;height:52px;width:100%}
+  .wave i{flex:1;background:var(--border)}
+  .wave i.played{background:var(--accent)}
+  .wavehint{font-size:11px;letter-spacing:.7px;color:var(--textSubtle)}
+  .revfoot{padding:16px 24px 32px;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--border)}
+  .grades{display:flex;gap:8px;margin-top:8px}
+  .grades button{flex:1;min-height:56px;border:1px solid var(--border);border-radius:4px;background:none;
+    font-size:11px;letter-spacing:.7px;cursor:pointer}
+  .grades button b{display:block;font-size:13px;font-weight:500;letter-spacing:.1px}
+  .grades button small{font-size:11px;color:var(--textSubtle);font-variant-numeric:tabular-nums}
+  .accordion{border-top:1px solid var(--border);border-bottom:1px solid var(--border);margin-top:16px}
+  .accordion>button{width:100%;min-height:44px;border:0;background:none;display:flex;justify-content:space-between;
+    align-items:center;font-size:11px;letter-spacing:.7px;color:var(--textMuted);cursor:pointer}
+  .accbody{padding:0 0 16px;font-size:13px;line-height:19px;color:var(--text)}
+  .accbody .caption{margin-top:8px}
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:16px}
+  .cal div{aspect-ratio:1;border:1px solid var(--border);font-size:10px;color:var(--textSubtle);
+    display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
+  .cal div.on{background:var(--inverse);color:var(--onInverse);border-color:var(--inverse)}
+  .cal div.today{outline:2px solid var(--accent);outline-offset:1px}
+  .switch{width:48px;height:28px;border-radius:20px;border:1px solid var(--borderStrong);background:var(--surface2);position:relative;cursor:pointer}
+  .switch i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--text);transition:left 120ms}
+  .switch.on{background:var(--inverse);border-color:var(--inverse)}
+  .switch.on i{left:23px;background:var(--onInverse)}
+
+  .inspector li{display:flex;gap:8px;padding:8px 0;border-top:1px solid var(--border);
+    font-size:12px;line-height:16px;color:var(--textMuted);list-style:none}
+  .inspector li:first-child{border-top:0}
+  .inspector li b{color:var(--text);font-weight:500}
+  .inspector li .n{font-size:11px;letter-spacing:.7px;color:var(--textSubtle);flex:0 0 20px;padding-top:1px}
+  .routeline{font-size:11px;letter-spacing:.7px;color:var(--accent);border:1px solid var(--border);
+    border-radius:4px;padding:10px 12px;margin-bottom:12px}
+  .answer{margin-top:16px;border-top:1px solid var(--accent);padding-top:12px;font-size:12px;line-height:17px;color:var(--textMuted)}
+  .answer b{color:var(--accent);font-weight:500}
+  .toast{position:absolute;left:24px;right:24px;bottom:92px;background:var(--inverse);color:var(--onInverse);
+    font-size:12px;border-radius:4px;padding:12px 16px;z-index:50;opacity:0;transform:translateY(8px);
+    transition:opacity 120ms ease,transform 120ms ease;pointer-events:none}
+  .toast.show{opacity:1;transform:none}
+  .hint{font-size:11px;letter-spacing:.7px;color:var(--textSubtle)}
+
+  /* ── overview: every screen, scaled ───────────────────────────────── */
+  .gallery{display:none;grid-template-columns:repeat(8,1fr);gap:16px 8px;padding:16px 24px 32px}
+  .gallery.on{display:grid}
+  body.gallery-mode .board{display:none}
+  .galitem{width:140px}
+  .galframe{width:390px;height:844px;transform:scale(.34);transform-origin:top left}
+  .galwrap{width:133px;height:287px;overflow:hidden}
+  .gallabel{font-size:11px;letter-spacing:.7px;color:var(--textMuted);margin-top:6px;text-align:center}
+  .galitem:has(.page.on[data-page$="-on"]) .gallabel{color:var(--accent)}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <b>ear·worm</b><span>full app, drawn on the system</span><span>·</span>
+  <span>throwaway mock 2026-11-16</span><span>·</span><span>← → cycle screens</span>
+  <span class="sep"></span>
+  <button id="overviewBtn">overview</button>
+  <span class="toggle">
+    <button data-settheme="light" class="on">light</button>
+    <button data-settheme="dark">dark</button>
+  </span>
+</header>
+
+<main class="board">
+
+  <section class="rail">
+    <h2>the system, corrected</h2>
+    <p class="intro">Every screen below sits on <b>stussysenik/constrained-todo</b>
+      (private repo, read today). Tokens copied from <cite>tokens.ts</cite>; rules
+      from <cite>design-system.md</cite>. No cards anywhere — space and hairlines
+      carry separation. earworm's blue is the only accent.</p>
+
+    <div class="qgroup"><h2>tabs</h2>
+      <div class="q on" data-q="today"><i>01</i><span>today</span></div>
+      <div class="q" data-q="decks"><i>02</i><span>decks</span></div>
+      <div class="q" data-q="library"><i>03</i><span>library</span></div>
+      <div class="q" data-q="stats"><i>04</i><span>stats</span></div>
+      <div class="q" data-q="tabs"><i>05</i><span>arrange tabs</span></div>
+    </div>
+    <div class="qgroup"><h2>the loop</h2>
+      <div class="q" data-q="session"><i>06</i><span>session, setup</span></div>
+      <div class="q" data-q="listen"><i>07</i><span>review, song id</span></div>
+      <div class="q" data-q="lyrics"><i>08</i><span>review, lyrics</span></div>
+      <div class="q" data-q="reveal"><i>09</i><span>review, reveal + grade</span></div>
+    </div>
+    <div class="qgroup"><h2>browse</h2>
+      <div class="q" data-q="artist"><i>10</i><span>artist</span></div>
+      <div class="q" data-q="album"><i>11</i><span>album</span></div>
+      <div class="q" data-q="track"><i>12</i><span>track</span></div>
+    </div>
+    <div class="qgroup"><h2>system</h2>
+      <div class="q" data-q="deckbuilder"><i>13</i><span>new deck</span></div>
+      <div class="q" data-q="settings"><i>14</i><span>settings</span></div>
+      <div class="q" data-q="streak"><i>15</i><span>streak</span></div>
+      <div class="q" data-q="login"><i>16</i><span>login gate</span></div>
+    </div>
+  </section>
+
+  <section class="phonecol">
+    <div class="phone">
+      <div class="screen" id="app">
+        <div class="notch"></div>
+        <div class="statusbar"><span>9:41</span><span class="track">●●● ▪▪</span></div>
+
+        <!-- 01 TODAY -->
+        <div class="page on" data-page="today">
+          <div class="apphead">
+            <div class="wordmark">ear·<em>worm</em></div>
+            <div class="headtools">
+              <button class="streak track" data-go="streak">14 <span>days</span></button>
+              <button class="iconbtn" data-go="settings" aria-label="settings">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2 2-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6V21h-3v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1-2-2 .1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H3v-3h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1 2-2 .1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.6V3h3v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1 2 2-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.6 1H21v3h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="scroll">
+            <div class="hero">
+              <div class="numeral">12</div><div class="quiet">due today</div>
+              <div class="sub">all saved · 2,028 tracks · goal 20 a day</div>
+            </div>
+            <div class="rowactions"><button class="btn solid" data-go="session">start session</button></div>
+            <div class="chapter">your decks</div>
+            <div class="rows" id="todayDecks"></div>
+            <p class="note">one deck is active. the rest are shortcuts into the same loop.</p>
+          </div>
+          <div class="tabbar" data-tabs></div>
+        </div>
+
+        <!-- 02 DECKS -->
+        <div class="page" data-page="decks">
+          <div class="apphead"><div class="wordmark">decks</div>
+            <div class="headtools"><button class="btn quiet" style="width:auto" data-go="deckbuilder">+ new</button></div>
+          </div>
+          <div class="scroll">
+            <div class="hero"><div class="numeral">5</div><div class="quiet">decks</div>
+              <div class="sub">saved filters over one library</div></div>
+            <div class="segments" id="deckSources"></div>
+            <div class="chapter">in rotation</div>
+            <div class="rows" id="deckList"></div>
+            <p class="note">a deck is a saved filter, never a copy.</p>
+          </div>
+          <div class="tabbar" data-tabs></div>
+        </div>
+
+        <!-- 03 LIBRARY -->
+        <div class="page" data-page="library">
+          <div class="apphead"><div class="wordmark">library</div>
+            <div class="headtools"><button class="iconbtn" data-go="settings" aria-label="sync">
+              <svg viewBox="0 0 24 24"><path d="M20 6v5h-5M4 18v-5h5"/><path d="M5.6 9A7 7 0 0 1 18 7l2 4M18.4 15A7 7 0 0 1 6 17l-2-4"/></svg>
+            </button></div>
+          </div>
+          <div class="scroll">
+            <div class="hero"><div class="numeral">2,028</div><div class="quiet">tracks</div>
+              <div class="sub">songs, artists and albums — one dataset</div></div>
+            <div class="search">
+              <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-3.8-3.8"/></svg>
+              <input id="libQuery" name="search" value="deaf" aria-label="search library" spellcheck="false" />
+              <span class="label track" id="matchCount">2 matches</span>
+            </div>
+            <div class="segments" id="libSeg"></div>
+            <div id="libPanes" style="position:relative"></div>
+          </div>
+          <div class="tabbar" data-tabs></div>
+        </div>
+
+        <!-- 04 STATS -->
+        <div class="page" data-page="stats">
+          <div class="apphead"><div class="wordmark">stats</div>
+            <div class="headtools"><span class="label">30 days</span></div></div>
+          <div class="scroll">
+            <div class="hero"><div class="numeral">84<span style="font-size:26px;letter-spacing:-.6px">%</span></div>
+              <div class="quiet">retained</div><div class="sub">112 reviews · streak 14 · weakest decade 2020s</div></div>
+            <div class="chapter">coverage</div>
+            <div class="bar"><span class="barlabel">reviewed</span><span class="bartrack"><span class="barfill" style="display:block;width:60%"></span></span><span class="barval">1,214</span></div>
+            <div class="caption track" style="margin-top:4px">of 2,028 tracks</div>
+            <div class="chapter">by decade</div>
+            <div id="decadeBars"></div>
+            <div class="chapter">by genre</div>
+            <div id="genreBars"></div>
+            <div class="chapter">weakest</div>
+            <div class="rows" id="weakRows"></div>
+            <p class="note">every number derives from the review log. nothing is stored twice.</p>
+          </div>
+          <div class="tabbar" data-tabs></div>
+        </div>
+
+        <!-- 05 ARRANGE TABS -->
+        <div class="page" data-page="tabs">
+          <div class="sheethead"><button class="iconbtn" data-go="today" aria-label="close">
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+            <div class="t">arrange tabs</div><span style="width:44px"></span></div>
+          <div class="scroll">
+            <p class="note" style="margin-top:16px">the order is yours, always. long-press any tab to return here.</p>
+            <div id="sortList" style="margin-top:16px"></div>
+            <div class="btnrow"><button class="btn" id="resetOrder">reset</button>
+              <button class="btn solid" data-go="today">done</button></div>
+          </div>
+          <div class="tabbar" data-tabs></div>
+        </div>
+
+        <!-- 06 SESSION -->
+        <div class="page" data-page="session">
+          <div class="revhead"><button class="iconbtn" data-go="today" aria-label="back">
+            <svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+            <div class="c">session</div><span style="width:44px"></span></div>
+          <div class="scroll">
+            <div class="hero"><div class="numeral">12</div><div class="quiet">cards in this session</div>
+              <div class="sub">setup owns every rule. the loop only obeys.</div></div>
+            <div class="chapter">deck</div>
+            <div class="rows"><div class="row"><span class="glyph">F</span>
+              <span class="rowmeta"><b>all saved</b><span>no filters</span></span><span class="arrow">›</span></div></div>
+            <div class="chapter">prompt</div>
+            <div class="segments" id="sessionModes"></div>
+            <div class="chapter">lyric bar</div>
+            <div class="segments" id="barLengths"></div>
+            <div class="chapter">snippet</div>
+            <div class="segments" id="snippets"></div>
+            <div class="chapter">order</div>
+            <div class="segments" id="orders"></div>
+            <div class="rowactions"><button class="btn solid" data-go="listen">start</button></div>
+            <p class="note">locked at start: deck, prompt, bar, snippet, order. the loop cannot drift.</p>
+          </div>
+        </div>
+
+        <!-- 07 REVIEW: SONG ID -->
+        <div class="page" data-page="listen">
+          <div class="revhead"><button class="iconbtn" data-go="today" aria-label="end session">
+            <svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+            <div class="c track">card 4 / 12</div><span class="label">song id</span></div>
+          <div class="modeseg" id="listenModes">
+            <button data-mode="listen" class="on">song id</button>
+            <button data-mode="lyrics">lyrics</button>
+          </div>
+          <div class="locked">all saved · song id · due · 15s · 2 lines</div>
+          <div class="prompt center">
+            <div class="glyphmark" style="color:var(--textSubtle)">?</div>
+            <div class="label">name the song</div>
+            <div class="wave" id="waveSong"></div>
+            <div class="wavehint track"><span>0:07</span> / 0:15</div>
+          </div>
+          <div class="revfoot">
+            <button class="btn quiet" data-toast="flagged on device">not this song</button>
+            <button class="btn solid" data-go="reveal">reveal</button>
+          </div>
+        </div>
+
+        <!-- 08 REVIEW: LYRICS -->
+        <div class="page" data-page="lyrics">
+          <div class="revhead"><button class="iconbtn" data-go="today" aria-label="end session">
+            <svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+            <div class="c track">card 4 / 12</div><span class="label" id="modePill">lyrics</span></div>
+          <div class="modeseg" id="modeSeg">
+            <button data-mode="listen">song id</button><button data-mode="lyrics" class="on">lyrics</button>
+          </div>
+          <div class="locked">all saved · lyrics · due · 15s · 2 lines</div>
+          <div class="prompt">
+            <div class="label">name the song from the line</div>
+            <p class="quote" id="quote">“late night, no reply —<br/>i been running it back”</p>
+            <div class="ladder" id="ladder">
+              <div class="rung active" data-rung="synced"><span class="n">01</span><span class="lbl">synced</span><span class="why">timed line at 0:07</span></div>
+              <div class="rung" data-rung="plain"><span class="n">02</span><span class="lbl">plain</span><span class="why">static line, no clock</span></div>
+              <div class="rung" data-rung="song"><span class="n">03</span><span class="lbl">song id</span><span class="why">silence, the fallback</span></div>
+            </div>
+            <div class="wave" id="waveLyrics"></div>
+            <div class="wavehint track"><span>0:07</span> / 0:15</div>
+          </div>
+          <div class="revfoot">
+            <button class="btn quiet" data-toast="flagged on device">not this song</button>
+            <button class="btn solid" data-go="reveal">reveal song</button>
+          </div>
+        </div>
+
+        <!-- 09 REVEAL -->
+        <div class="page" data-page="reveal">
+          <div class="revhead"><button class="iconbtn" data-go="listen" aria-label="back to card">
+            <svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+            <div class="c">front to back</div><span class="label">song id</span></div>
+          <div class="scroll">
+            <div style="display:flex;gap:16px;padding:16px 0;align-items:center">
+              <div class="tile lg">dn</div>
+              <div style="min-width:0"><div class="heading">deaf note</div>
+                <div class="caption">ken carson, playboi carti</div>
+                <div class="label" style="margin-top:8px">more chaos · 2026</div></div>
+            </div>
+            <div class="accordion">
+              <button data-acc="revealLyrics">lyrics and credits <span>⌃</span></button>
+              <div class="accbody" id="revealLyrics">
+                <p>“late night, no reply — i been running it back”</p>
+                <p class="caption track">released 2026-07-03<br/>written by ken carson, playboi carti, skai<br/>produced by skai</p>
+              </div>
+            </div>
+            <div class="statgrid">
+              <div class="stat"><div class="label">stability</div><b>4.2<small>d</small></b></div>
+              <div class="stat"><div class="label">difficulty</div><b>6.4</b></div>
+              <div class="stat"><div class="label">relapses</div><b>3</b></div>
+              <div class="stat"><div class="label">next due</div><b style="font-size:17px">dec 2</b></div>
+            </div>
+            <div class="chapter">interval preview</div>
+            <div class="grades">
+              <button><b>again</b><small>10 min</small></button>
+              <button><b>good</b><small>1.2 d</small></button>
+              <button><b>easy</b><small>8.4 d</small></button>
+            </div>
+            <p class="note">recomputed on every grade.</p>
+          </div>
+        </div>
+
+        <!-- 10 ARTIST -->
+        <div class="page" data-page="artist">
+          <div class="revhead"><button class="iconbtn" data-go="library" aria-label="back">
+            <svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+            <div class="c">artist</div><span style="width:44px"></span></div>
+          <div class="scroll">
+            <div style="display:flex;gap:16px;padding:16px 0;align-items:center">
+              <div class="tile lg">kc</div><div><div class="heading">ken carson</div>
+                <div class="label" style="margin-top:8px">14 saved · 3 albums</div></div></div>
+            <div class="chapter">top tracks</div>
+            <div class="rows">
+              <div class="row"><span class="label">01</span><span class="rowmeta"><b>deaf note</b><span>1:48 · 2026</span></span><span class="arrow">›</span></div>
+              <div class="row"><span class="label">02</span><span class="rowmeta"><b>heart beat</b><span>2:31 · 2026</span></span><span class="arrow">›</span></div>
+              <div class="row"><span class="label">03</span><span class="rowmeta"><b>cap</b><span>1:57 · 2026</span></span><span class="arrow">›</span></div>
+            </div>
+            <div class="chapter">albums</div>
+            <div style="display:flex;gap:12px">
+              <div style="text-align:center"><div class="tile lg" style="width:120px;height:120px">mc</div><div class="label" style="margin-top:8px">more chaos</div></div>
+              <div style="text-align:center"><div class="tile lg" style="width:120px;height:120px">xe</div><div class="label" style="margin-top:8px">xenos</div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 11 ALBUM -->
+        <div class="page" data-page="album">
+          <div class="revhead"><button class="iconbtn" data-go="library" aria-label="back">
+            <svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+            <div class="c">album</div><span style="width:44px"></span></div>
+          <div class="scroll">
+            <div class="artcenter"><div class="tile xl">mc</div></div>
+            <div class="heading" style="text-align:center">more chaos</div>
+            <div class="caption" style="text-align:center;margin-top:4px">ken carson · 2026 · 12 tracks</div>
+            <div class="chapter">tracks</div>
+            <div class="rows">
+              <div class="row"><span class="label">01</span><span class="rowmeta"><b>deaf note</b><span>1:48</span></span><span class="arrow">›</span></div>
+              <div class="row"><span class="label">02</span><span class="rowmeta"><b>heart beat</b><span>2:31</span></span><span class="arrow">›</span></div>
+              <div class="row"><span class="label">03</span><span class="rowmeta"><b>cap</b><span>1:57</span></span><span class="arrow">›</span></div>
+              <div class="row"><span class="label">04</span><span class="rowmeta"><b>dagger</b><span>2:12</span></span><span class="arrow">›</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 12 TRACK -->
+        <div class="page" data-page="track">
+          <div class="revhead"><button class="iconbtn" data-go="library" aria-label="back">
+            <svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+            <div class="c">track</div><span style="width:44px"></span></div>
+          <div class="scroll">
+            <div class="artcenter"><div class="tile lg">dn</div></div>
+            <div class="heading" style="text-align:center">deaf note</div>
+            <div class="caption" style="text-align:center;margin-top:4px">ken carson, playboi carti</div>
+            <div class="label" style="text-align:center;margin-top:8px">more chaos · 2026</div>
+            <div class="rows" style="margin-top:16px">
+              <div class="row"><button class="iconbtn" data-toast="playing preview" aria-label="play">
+                <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M8 5v14l11-7z"/></svg></button>
+                <span class="rowmeta"><b class="label" style="color:var(--textSubtle)">preview · deezer</b><span class="track" style="font-size:13px;color:var(--text)">0:11 / 0:30</span></span>
+                <span class="label">30s</span></div>
+            </div>
+            <div class="accordion">
+              <button data-acc="trackLyrics">lyrics and credits <span>⌃</span></button>
+              <div class="accbody" id="trackLyrics">
+                <p>synced line highlight when timed lyrics exist.</p>
+                <p class="caption track">offset calibration, per song, sits here.</p>
+              </div>
+            </div>
+            <div class="rowactions"><button class="btn" data-toast="opened in spotify">open in spotify</button></div>
+            <div class="rowactions" style="padding-top:0"><button class="btn quiet" data-toast="added to deck">add to a deck</button></div>
+          </div>
+        </div>
+
+        <!-- 13 NEW DECK -->
+        <div class="page" data-page="deckbuilder">
+          <div class="sheethead"><button class="iconbtn" data-go="decks" aria-label="close">
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+            <div class="t">new deck</div><span style="width:44px"></span></div>
+          <div class="scroll">
+            <div class="chapter">source</div>
+            <div class="chips" id="builderSources">
+              <button class="chip on">filter</button><button class="chip">playlist</button><button class="chip">weak</button>
+            </div>
+            <div class="chapter">genre</div><div class="chips" id="genreChips"></div>
+            <div class="chapter">decade</div><div class="chips" id="decadeChips"></div>
+            <div class="chapter">default prompt</div><div class="chips" id="builderModes">
+              <button class="chip on">song id</button><button class="chip">lyrics</button>
+            </div>
+            <div class="chapter">order</div><div class="segments" id="builderOrders"></div>
+            <div class="rowactions"><button class="btn solid" data-go="decks">create deck</button></div>
+            <p class="note" id="builderEstimate">about 412 tracks · due-based order</p>
+          </div>
+        </div>
+
+        <!-- 14 SETTINGS -->
+        <div class="page" data-page="settings">
+          <div class="apphead"><div class="wordmark">settings</div>
+            <div class="headtools"><button class="iconbtn" data-go="today" aria-label="close">
+              <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>
+          <div class="scroll">
+            <div class="chapter">account</div>
+            <div class="rows">
+              <div class="row"><span class="glyph">●</span><span class="rowmeta"><b>spotify</b><span>connected · 2,028 tracks</span></span><span class="label">ok</span></div>
+              <div class="row"><span class="rowmeta"><b>sync library</b><span class="label">last sync today, 09:12</span></span><span class="arrow">›</span></div>
+              <div class="row"><span class="rowmeta"><b>sync genres</b><span class="label">artist genres cached</span></span><span class="arrow">›</span></div>
+              <div class="row"><span class="rowmeta"><b>sync playlists</b><span class="label">needs playlist scope</span></span><span class="arrow">›</span></div>
+            </div>
+            <div class="chapter">appearance</div>
+            <div class="row" style="min-height:60px"><span class="rowmeta"><b>theme</b><span class="label">follow system</span></span>
+              <div class="switch on"><i></i></div></div>
+            <div class="chapter">study</div>
+            <div class="rows">
+              <div class="row"><span class="rowmeta"><b>daily goal</b><span class="label">cards a day</span></span><span class="value">20</span></div>
+              <div class="row"><span class="rowmeta"><b>streak</b><span class="label">best 23 days</span></span><span class="arrow">›</span></div>
+            </div>
+            <div class="chapter">data</div>
+            <div class="rows"><div class="row"><span class="rowmeta"><b>drop demo library</b><span class="label">real rows untouched</span></span><span class="arrow">›</span></div></div>
+            <p class="note">listening data never leaves this phone.</p>
+          </div>
+        </div>
+
+        <!-- 15 STREAK -->
+        <div class="page" data-page="streak">
+          <div class="revhead"><button class="iconbtn" data-go="settings" aria-label="back">
+            <svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+            <div class="c">streak</div><span style="width:44px"></span></div>
+          <div class="scroll">
+            <div class="hero" style="text-align:center;border-bottom:0">
+              <div class="numeral">14</div><div class="quiet">days</div>
+              <div class="sub">longest 23 · november</div></div>
+            <div class="cal" id="streakCal"></div>
+            <div class="statgrid" style="margin-top:24px">
+              <div class="stat"><div class="label">reviews</div><b>112</b></div>
+              <div class="stat"><div class="label">pace</div><b>9<small>/wk</small></b></div>
+              <div class="stat"><div class="label">day 7 recall</div><b>92<small>%</small></b></div>
+              <div class="stat"><div class="label">best</div><b>23<small>d</small></b></div>
+            </div>
+            <div class="rowactions"><button class="btn solid" data-go="today">keep going</button></div>
+          </div>
+        </div>
+
+        <!-- 16 LOGIN -->
+        <div class="page" data-page="login">
+          <div style="flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 32px;gap:16px">
+            <div class="glyphmark" style="color:var(--text)">er</div>
+            <div class="label">earworm</div>
+            <h1 class="statement" style="margin-top:16px">know every song<br/>you saved.</h1>
+            <p class="caption">listen for a few seconds, name it from memory, and let spaced repetition do the rest.</p>
+            <div style="margin-top:16px"><button class="btn solid" data-go="today">continue with spotify</button></div>
+            <p class="label" style="margin-top:24px">private beta · library stays on this phone</p>
+          </div>
+        </div>
+
+        <div class="toast" id="toast" role="status"></div>
+      </div>
+    </div>
+    <div class="hint" id="hint">← → cycles all 16 screens · overview shows them together</div>
+  </section>
+
+  <aside class="rail inspector">
+    <h2>notes</h2>
+    <div class="routeline" id="routeLine"></div>
+    <ol id="blockList"></ol>
+    <div class="answer" id="answerBox"></div>
+  </aside>
+</main>
+
+<section class="gallery" id="gallery"></section>
+
+<script>
+const $  = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem('ew.mock.' + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('ew.mock.' + k, JSON.stringify(v)); } catch {} },
+};
+
+/* ── decks: one model, three sources ─────────────────────────────────── */
+const DECKS = [
+  {id:'all',name:'all saved',source:'FILTER',meta:'no filters',count:2028,due:12,mode:'id'},
+  {id:'decade',name:'this decade',source:'FILTER',meta:'2020s / 2010s',count:678,due:7,mode:'id'},
+  {id:'weak',name:'weak spots',source:'WEAK',meta:'stability under 7d',count:14,due:5,mode:'lyr'},
+  {id:'hiphop',name:'hip-hop',source:'FILTER',meta:'genre',count:512,due:8,mode:'lyr'},
+  {id:'km',name:'kendrick · m',source:'PLAYLIST',meta:'spotify · 18 tracks',count:18,due:3,mode:'id'},
+];
+const SOURCES = ['all','filter','playlist','weak'];
+const SRC_GLYPH = {FILTER:'F',PLAYLIST:'P',WEAK:'W'};
+function deckRow(d, today) {
+  return '<div class="row"><span class="glyph">' + (SRC_GLYPH[d.source]||'·') + '</span>'
+    + '<span class="rowmeta"><b>' + d.name + '</b><span>' + d.meta + ' · ' + d.mode + '</span></span>'
+    + '<span class="value track">' + (today ? d.due + ' due' : d.count.toLocaleString()) + '</span>'
+    + '<span class="arrow">›</span></div>';
+}
+function renderDecks() {
+  const f = store.get('source','all');
+  $('#todayDecks').innerHTML = DECKS.slice(1,5).map(d => deckRow(d,true)).join('');
+  $('#deckList').innerHTML = DECKS.filter(d => f==='all'||d.source===f.toUpperCase()).map(d => deckRow(d,false)).join('');
+  $('#deckSources').innerHTML = SOURCES.map(s =>
+    '<button data-source="'+s+'" class="'+(s===f?'on':'')+'">'+s+'</button>').join('');
+}
+$('#deckSources').addEventListener('click', e => {
+  const b = e.target.closest('[data-source]'); if(!b) return;
+  store.set('source',b.dataset.source); renderDecks();
+});
+
+/* ── library ─────────────────────────────────────────────────────────── */
+const LIB_PANES = {
+  songs: () => '<div class="rows">'
+    + '<div class="row"><span class="tile">dn</span><span class="rowmeta"><b>deaf note</b><span>ken carson · more chaos · 2026</span></span><span class="label track">1:48</span></div>'
+    + '<div class="row"><span class="tile">hb</span><span class="rowmeta"><b>heart beat</b><span>ken carson · more chaos · 2026</span></span><span class="label track">2:31</span></div>'
+    + '<div class="row"><span class="tile">cp</span><span class="rowmeta"><b>cap</b><span>ken carson · more chaos · 2026</span></span><span class="label track">1:57</span></div></div>',
+  artists: () => '<div class="rows">'
+    + '<div class="row"><span class="tile">kc</span><span class="rowmeta"><b>ken carson</b><span>14 saved · 3 albums</span></span><span class="arrow">›</span></div>'
+    + '<div class="row"><span class="tile">sb</span><span class="rowmeta"><b>skai &amp; board</b><span>9 saved · 2 albums</span></span><span class="arrow">›</span></div></div>',
+  albums: () => '<div class="rows">'
+    + '<div class="row"><span class="tile">mc</span><span class="rowmeta"><b>more chaos</b><span>2026 · 12 tracks</span></span><span class="arrow">›</span></div>'
+    + '<div class="row"><span class="tile">gn</span><span class="rowmeta"><b>genitrix</b><span>2026 · 10 tracks</span></span><span class="arrow">›</span></div></div>',
+};
+let libPane = 'songs';
+function renderLibrary() {
+  $('#libSeg').innerHTML = Object.keys(LIB_PANES).map(k =>
+    '<button data-pane="'+k+'" class="'+(k===libPane?'on':'')+'">'+k+'</button>').join('');
+  $('#libPanes').innerHTML = LIB_PANES[libPane]() +
+    (libPane==='songs' ? '<div class="azrail">'+'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'.split('').map(l =>
+      '<span class="'+('DH#'.includes(l)?'':'off')+'">'+l+'</span>').join('')+'</div>' : '');
+}
+$('#libSeg').addEventListener('click', e => {
+  const b = e.target.closest('[data-pane]'); if(!b) return;
+  libPane = b.dataset.pane; renderLibrary();
+});
+$('#libQuery').addEventListener('input', e => {
+  const q = e.target.value.trim().toLowerCase();
+  $('#matchCount').textContent = (q==='deaf'?'2':q?(q.length%9)+1:'0') + ' matches';
+});
+
+/* ── bars ────────────────────────────────────────────────────────────── */
+const DECADE_BARS = [['1960s',2],['1970s',3],['1980s',5],['1990s',9],['2000s',17],['2010s',30],['2020s',34]];
+const GENRE_BARS = [['hip-hop',41],['r&b/pop',22],['electronic',14],['indie',9],['other',14]];
+function bars(id, rows) {
+  $(id).innerHTML = rows.map(([l,v]) =>
+    '<div class="bar"><span class="barlabel">'+l+'</span><span class="bartrack"><span class="barfill" style="display:block;width:'+Math.min(100,v*2.4)+'%"></span></span><span class="barval">'+v+'%</span></div>').join('');
+}
+bars('#decadeBars',DECADE_BARS); bars('#genreBars',GENRE_BARS);
+$('#weakRows').innerHTML = [['deaf note','stability 4.2d · 3 lapses','4.2'],
+  ['midnight trip','stability 5.1d · 2 lapses','5.1'],['sunflower','stability 6.0d · 2 lapses','6.0']]
+  .map(([n,s,v]) => '<div class="row"><span class="rowmeta"><b>'+n+'</b><span>'+s+'</span></span><span class="value">'+v+'</span></div>').join('');
+
+/* ── tabs: stored order ──────────────────────────────────────────────── */
+const ICON = {
+  today:'<circle cx="12" cy="12" r="8.4"/><path d="M12 7.6V12l3 2"/>',
+  decks:'<rect x="4" y="6.5" width="16" height="4.6" rx="2"/><rect x="4" y="13" width="16" height="4.6" rx="2"/>',
+  library:'<path d="M5.5 6.5v12M9.8 6.5v12M14.2 7.6l4 10.6"/>',
+  stats:'<path d="M5 19.5V10M12 19.5V5.5M19 19.5v-8.5"/>',
+};
+const DEFAULT_TABS = ['today','decks','library','stats'];
+let tabOrder = store.get('tabs',DEFAULT_TABS);
+function renderTabs() {
+  const route = document.documentElement.dataset.route || 'today';
+  $$('[data-tabs]').forEach(bar => {
+    bar.innerHTML = tabOrder.map(t =>
+      '<button data-tab="'+t+'" class="'+(t===route?'on':'')+'"><svg viewBox="0 0 24 24">'+ICON[t]+'</svg>'+t+'</button>').join('');
+  });
+  $('#sortList').innerHTML = tabOrder.map((t,i) =>
+    '<div class="sortrow"><span class="grip">≡</span><span class="rowmeta"><b>'+t+'</b><span>'+(i+1)+' of '+tabOrder.length+'</span></span>'
+    +'<span class="arrows"><button data-move="'+t+'" data-dir="-1" '+(i===0?'disabled':'')+'>↑</button>'
+    +'<button data-move="'+t+'" data-dir="1" '+(i===tabOrder.length-1?'disabled':'')+'>↓</button></span></div>').join('');
+}
+$('#sortList').addEventListener('click', e => {
+  const b = e.target.closest('[data-move]'); if(!b) return;
+  const i = tabOrder.indexOf(b.dataset.move), j = i+Number(b.dataset.dir);
+  if(j<0||j>=tabOrder.length) return;
+  [tabOrder[i],tabOrder[j]]=[tabOrder[j],tabOrder[i]];
+  store.set('tabs',tabOrder); renderTabs(); toast('order saved · '+tabOrder.join(' › '));
+});
+$('#resetOrder').addEventListener('click', () => {
+  tabOrder=DEFAULT_TABS.slice(); store.set('tabs',tabOrder); renderTabs(); toast('order reset');
+});
+
+/* ── setup segments ──────────────────────────────────────────────────── */
+function segmentGroup(id, values, initial) {
+  $(id).innerHTML = values.map(v =>
+    '<button class="'+(v===initial?'on':'')+'">'+v+'</button>').join('');
+  $(id).addEventListener('click', e => {
+    const b = e.target.closest('button'); if(!b) return;
+    $$(id+' button').forEach(x => x.classList.toggle('on',x===b));
+  });
+}
+segmentGroup('#sessionModes',['song id','lyrics'],'lyrics');
+segmentGroup('#barLengths',['1 line','2 lines','4 lines'],'2 lines');
+segmentGroup('#snippets',['10s','15s','20s','30s'],'15s');
+segmentGroup('#orders',['due','random','hardest','newest'],'due');
+segmentGroup('#builderOrders',['due','random','hardest','newest'],'due');
+
+/* ── deck builder chips ──────────────────────────────────────────────── */
+function chips(id, values) {
+  $(id).innerHTML = values.map((v,i) =>
+    '<button class="chip'+(i===0?' on':'')+'">'+v+'</button>').join('');
+  $(id).addEventListener('click', e => {
+    const b = e.target.closest('.chip'); if(!b) return;
+    $$(id+' .chip').forEach(x => x.classList.toggle('on',x===b));
+    if(id==='genreChips'||id==='decadeChips') updateEstimate();
+  });
+}
+chips('#genreChips',['hip-hop','pop','indie','rock','electronic']);
+chips('#decadeChips',['2020s','2010s','2000s','90s']);
+$$('#builderSources .chip, #builderModes .chip').forEach(b => b.addEventListener('click', () => {
+  b.parentNode.querySelectorAll('.chip').forEach(x => x.classList.toggle('on',x===b));
+}));
+function updateEstimate() {
+  const g = $$('#genreChips .chip.on').length, d = $$('#decadeChips .chip.on').length;
+  const n = (!g&&!d) ? 2028 : Math.min(2028,120+g*150+d*95+g*d*25);
+  $('#builderEstimate').textContent = 'about '+n.toLocaleString()+' tracks · due-based order';
+}
+updateEstimate();
+
+/* ── lyrics ladder ───────────────────────────────────────────────────── */
+const LADDER = {
+  synced:{quote:'“late night, no reply —<br/>i been running it back”',why:'timed line at 0:07, offset plus one second'},
+  plain:{quote:'“late night, no reply —<br/>i been running it back”',why:'static line, no clock claim'},
+  song:{quote:'?',why:'silence, same card'},
+};
+$('#ladder').addEventListener('click', e => {
+  const r = e.target.closest('[data-rung]'); if(!r) return;
+  const key = r.dataset.rung;
+  $$('#ladder .rung').forEach(x => {
+    x.classList.toggle('active',x.dataset.rung===key);
+    x.classList.toggle('dead',key==='song'&&['plain'].indexOf(x.dataset.rung)<0);
+  });
+  $('#quote').innerHTML = LADDER[key].quote;
+  $('#modePill').textContent = key==='song'?'song id':'lyrics';
+  toast(LADDER[key].why);
+});
+$$('#modeSeg button, #listenModes button').forEach(b => b.addEventListener('click', () => {
+  const target = b.dataset.mode;
+  go(target==='lyrics'?'lyrics':'listen');
+}));
+
+function wave(id, count, played) {
+  const el = $(id); if(!el||el.childElementCount) return;
+  for(let i=0;i<count;i++) {
+    const bar = document.createElement('i');
+    bar.style.height = Math.round(10+Math.abs(Math.sin(i*1.7)+Math.sin(i*.6+2))*18)+'%';
+    if(i<played) bar.className='played';
+    el.appendChild(bar);
+  }
+}
+wave('#waveLyrics',42,15); wave('#waveSong',42,15);
+
+/* ── accordions, calendar ────────────────────────────────────────────── */
+$$('[data-acc]').forEach(b => b.addEventListener('click', () => {
+  const body = $('#'+b.dataset.acc);
+  const open = body.style.display !== 'none';
+  body.style.display = open ? 'none' : 'block';
+  b.lastElementChild.textContent = open ? '⌄' : '⌃';
+}));
+$('#streakCal').innerHTML = Array.from({length:30},(_,i) => {
+  const d=i+1; return '<div class="'+(d<=14?'on':'')+(d===14?' today':'')+'">'+d+'</div>';
+}).join('');
+
+/* ── navigation ──────────────────────────────────────────────────────── */
+const NOTES = {
+  today:{r:'/ · today',b:[['HEADER','wordmark, streak, settings. nothing else.'],['NUMERAL','12 due — the screen opens on the number.'],['ONE VERB','start session. no ring, no second action.'],['DECKS','the rest are shortcuts, not another dashboard.'],['REMOVED','in rotation duplicated decks. weakest duplicated stats.']],n:'cold start to a session in two taps. one verb, one answer to what now.'},
+  decks:{r:'/decks',b:[['ONE MODEL','filter, playlist and weak are sources on one row.'],['SEGMENT','the held value is the active underline.'],['ROW','60pt. glyph is source, name is noun, number is value.'],['NO CARDS','hairlines and space only, as the system requires.']],n:'the deck is the unit of organisation. nothing is copied.'},
+  library:{r:'/library',b:[['NUMERAL','2,028 tracks — scale stated once.'],['SEARCH','instant match count, never a silent filter.'],['SEGMENTS','songs, artists, albums — one dataset, three readings.'],['A–Z RAIL','jump is the browse; hairline rail, no chrome.']],n:'browsing feeds decks and sessions. it never edits session rules.'},
+  stats:{r:'/stats',b:[['NUMERAL','84 percent retained, quiet label.'],['BARS','neutral fill only. colour would lie about magnitude.'],['WEAKEST','same three songs as the deck, full readout here.'],['DERIVED','every number comes from the review log.']],n:'stats tune the loop. they never duplicate the main page.'},
+  tabs:{r:'/ · arrange',b:[['ALWAYS','reachable any time, not a setup step.'],['DATA','order is a stored array; the bar renders from it.'],['REVERSIBLE','up, down, reset — every change undoes.'],['ENTRY','long-press any tab. no extra button in the bar.']],n:'reordering is a preference, not a navigation rebuild. routes never move.'},
+  session:{r:'/session',b:[['SETUP','owns deck, prompt, bar length, snippet and order.'],['LOCKED','the loop reads once at mount and obeys.'],['DUE COUNT','the exact number is shown before start.'],['NO TOGGLES INSIDE','no mode or order control during the loop.']],n:'all rules live in one place, so a session cannot drift.'},
+  listen:{r:'/review · song id',b:[['MYSTERY','a question mark glyph. identity strictly hidden.'],['WAVEFORM','played window derives from the audio clock.'],['LOCKED LINE','deck · prompt · order · snippet · bar, stated once.'],['FLAG','a quiet fallback, never a loud warning.']],n:'blind recall: silence is the prompt. reveal is the payoff.'},
+  lyrics:{r:'/review · lyrics',b:[['LADDER','synced, then plain, then song id. the rung and why are visible.'],['HONESTY','plain never fakes a clock.'],['ONE CARD','all three prompts grade the same card.'],['FALLBACK','miss or demo audio drops a rung, never dead-ends.']],n:'lyrics is a prompt strategy, not a second mode with its own data.'},
+  reveal:{r:'/review · revealed',b:[['ANSWER','cover, title, artist, album, year.'],['LYRICS','the same panel as the track screen, one definition.'],['STAT','stability, difficulty, relapses, next due.'],['GRADES','again, good, easy with interval previews.']],n:'the payoff. everything else earns this moment.'},
+  artist:{r:'/artist',b:[['MARK','deterministic initials, no repeated covers.'],['FACTS','saved count, album count.'],['TRACKS','browsing only, stability-oblivious.']],n:'the artist page is a reading surface, never an editor.'},
+  album:{r:'/album',b:[['COVER','a quiet square, hairline border, no gradient.'],['META','artist · year · track count.'],['TRACKLIST','numbered rows into the track screen.']],n:'the collection anchor of browsing.'},
+  track:{r:'/track/[id]',b:[['AUDIO','native preview. no webview, no embed.'],['LYRICS','shared verbatim with the reveal screen.'],['OFFSET','per-song calibration lives with the lyrics.'],['DECK','add to a deck — browse feeds the loop.']],n:'one song, all its facts, one way into a deck.'},
+  deckbuilder:{r:'/decks · new',b:[['SOURCE','filter, playlist, weak — the same three as the deck row.'],['FILTERS','chips, zero typing. the filter names the deck.'],['ESTIMATE','live count re-reads on each chip.'],['PROMPT','default mode chosen here, session can still override.']],n:'one way in, one way out. no hidden second builder.'},
+  settings:{r:'/settings',b:[['ACCOUNT','provider and sync stamps, separate from the song path.'],['SYNC','three explicit actions, each with its own state.'],['APPEARANCE','the one accent is the whole re-skin surface.'],['DESTRUCTION','drop demo is the only destructive control.']],n:'settings owns the system; nowhere else changes global rules.'},
+  streak:{r:'/streak',b:[['NUMERAL','14 days, the peak of the loop.'],['CALENDAR','filled days derive from the review log.'],['PACE','reviews a week and day-7 recall.'],['NO SCOLDING','a missed day is never called a failure.']],n:'the end of the session is a stamp, not a score.'},
+  login:{r:'/login',b:[['GATE','one-time auth, never a tab, never re-asked.'],['COPY','calm, lowercase, no exclamation marks.'],['TRUST','the library stays on the device.']],n:'the earliest trust moment. one verb.'},
+};
+function go(key) {
+  const page = $('.page[data-page="'+key+'"]');
+  if(!page) return;
+  $$('.page').forEach(p => p.classList.toggle('on',p===page));
+  $$('[data-q]').forEach(q => q.classList.toggle('on',q.dataset.q===key));
+  document.documentElement.dataset.route = key;
+  const n = NOTES[key];
+  $('#routeLine').textContent = n.r;
+  $('#blockList').innerHTML = n.b.map((p,i) =>
+    '<li><span class="n">'+String(i+1).padStart(2,'0')+'</span><span><b>'+p[0]+'</b> — '+p[1]+'</span></li>').join('');
+  $('#answerBox').innerHTML = '<b>decision</b> — '+n.n;
+  renderTabs();
+  const sc = page.querySelector('.scroll'); if(sc) sc.scrollTop=0;
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-go],[data-toast],[data-tab],[data-q]'); if(!t) return;
+  if(t.dataset.toast) { toast(t.dataset.toast); return; }
+  if(t.dataset.q) { go(t.dataset.q); return; }
+  if(t.dataset.tab) { go(t.dataset.tab); return; }
+  go(t.dataset.go);
+});
+let toastTimer;
+function toast(msg) {
+  const el = $('#toast'); el.textContent=msg; el.classList.add('show');
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.remove('show'),2400);
+}
+let pressTimer;
+document.addEventListener('pointerdown', e => {
+  const tab=e.target.closest('[data-tab]'); if(!tab) return;
+  pressTimer=setTimeout(()=>{go('tabs');toast('arrange tabs');},420);
+});
+['pointerup','pointerleave','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>clearTimeout(pressTimer)));
+
+const CYCLE = ['today','decks','library','stats','tabs','session','listen','lyrics','reveal','artist','album','track','deckbuilder','settings','streak','login'];
+document.addEventListener('keydown', e => {
+  if(e.target.tagName==='INPUT') return;
+  const cur=document.documentElement.dataset.route||'today';
+  const i=CYCLE.indexOf(cur);
+  if(e.key==='ArrowRight'&&i>=0) go(CYCLE[(i+1)%CYCLE.length]);
+  if(e.key==='ArrowLeft'&&i>=0) go(CYCLE[(i-1+CYCLE.length)%CYCLE.length]);
+});
+
+/* ── theme ───────────────────────────────────────────────────────────── */
+function setTheme(name) {
+  document.documentElement.dataset.theme=name;
+  $$('[data-settheme]').forEach(b=>b.classList.toggle('on',b.dataset.settheme===name));
+}
+$$('[data-settheme]').forEach(b=>b.addEventListener('click',()=>setTheme(b.dataset.settheme)));
+
+/* ── overview ────────────────────────────────────────────────────────── */
+let galleryBuilt = false;
+$('#overviewBtn').addEventListener('click', () => {
+  const on = document.body.classList.toggle('gallery-mode');
+  $('#gallery').classList.toggle('on',on);
+  $('#overviewBtn').classList.toggle('on',on);
+  if(on && !galleryBuilt) {
+    $('#gallery').innerHTML = CYCLE.map(key => {
+      const phone = $('.phone').cloneNode(true);
+      phone.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
+      phone.querySelectorAll('.page').forEach(p=>p.classList.toggle('on',p.dataset.page===key));
+      phone.querySelectorAll('.toast').forEach(t=>t.remove());
+      return '<div class="galitem"><div class="galwrap"><div class="galframe">'+phone.outerHTML+'</div></div><div class="gallabel">'+key+'</div></div>';
+    }).join('');
+    galleryBuilt = true;
+  }
+});
+
+renderDecks(); renderLibrary(); renderInspectorBoot();
+function renderInspectorBoot(){ go('today'); }
+setTheme('light');
+</script>
+</body>
+</html>

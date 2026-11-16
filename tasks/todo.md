@@ -4,6 +4,20 @@ Owner asks (2026-11-16, newest first). Horizon: long-term build, done in
 verified slices. Anything marked (needs phone) is blocked until the phone is
 back on the Mac's Wi-Fi — it is currently `unavailable`.
 
+## Deck-first production build (2026-11-16) — plan: docs/superpowers/plans/2026-11-16-deck-first-production.md
+
+Owner approved the 16-screen mock and said "build this to production". Seven slices, each verified before the next:
+
+- [x] 1 — token layer rewritten in place (`packages/ui/src/tokens.ts`, `theme.tsx` unchanged — same export names)
+- [x] 2 — shared primitives (numeral, hairline, row, button, segments)
+- [x] 3 — Today + decks `source` derived from existing data
+- [x] 4 — Session + lyrics ladder (`promptRung`)
+- [x] 5 — remaining 11 screens onto the token system (cards removed; Menlo/hex zero)
+- [x] 6 — reorderable tabs (stored order + arrange screen); pixels unverified — no simulator attached
+- [ ] 7 — typecheck green, tests 89/89, iOS bundle green; lint FAIL (25 pre-existing hook errors), web bundle FAIL (expo-sqlite wasm), device visual pass blocked. Docs updated.
+
+No schema migration: deck source and lyric rung are derived from existing rows. No commit while the owner's `index.tsx` / `review.tsx` edits are uncommitted.
+
 ## Slice 5d — Session split, playback truth, lyric bars (2026-11-16)
 - [x] **Setup vs loop split**: new `/session` screen owns deck, prompt mode,
       lyric-bar length (1/2/4), snippet (10/15/20/30s) and order; `/review`
