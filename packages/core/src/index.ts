@@ -39,3 +39,5 @@ export {
 export type { LyricLine } from './lyrics';
 export { interleave, orderQueue, shuffle } from './queue';
 export type { OrderMode, QueueCard } from './queue';
+export { deckSource, normalizeTabOrder, promptRung } from './derived';
+export type { DeckSource, PromptRung } from './derived';
