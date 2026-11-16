@@ -414,3 +414,38 @@ compile: HTTP 200) — none of it has been seen on a phone (Mullvad; CoreDevice
   this is a push of verified-bundle work, not a claim of on-device sign-off.
 - Verification before push: `pnpm typecheck` clean in all four packages;
   `pnpm test` 78/78 green (46 core, 22 spotify, 10 ui).
+
+## 2026-11-16 — Over-the-air updates: expo-updates + EAS Update, no EAS Build
+
+- Owner asked for OTA JS delivery ("if I change code then I need to connect
+  again unless we use expo-updates?") with no EAS build credits. EAS Update on
+  the Free plan is free at 1 MAU; EAS *Build* credits were never on the table.
+- `expo-updates@58.0.22` installed via `npx expo install`. `eas init
+  --account senik456` created and linked project `@senik456/earworm`
+  (ID 80e19a74-ac3c-4386-82a3-9e97daf66da9; `app.json` gained `owner`,
+  `extra.eas.projectId`, `runtimeVersion: { policy: appVersion }`,
+  `updates.url`). `update:configure` writes stopped there — no `eas.json`,
+  deliberately: builds stay local.
+- Because this is not an EAS Build path, the channel is manual per the
+  standalone-service docs: `app.json` gained `updates.requestHeaders["expo-channel-name"] = "production"`,
+  and `eas channel:create production` created channel+branch `production`
+  on the server (default mapping: channel → same-name branch). The
+  `production` EAS environment exists (0 variables; SDK 55+ requires the
+  `--environment` flag on publish).
+- Side effect kept and flagged: `npx expo install expo-updates` merged
+  Android permissions through the config plugins and wrote each twice;
+  deduped back to RECORD_AUDIO, MODIFY_AUDIO_SETTINGS, FOREGROUND_SERVICE,
+  FOREGROUND_SERVICE_MEDIA_PLAYBACK. iOS (the target) unaffected; playback-only
+  usage arguably needs none of them — owner's veto welcome.
+- Verification: `tsc --noEmit` clean; `npx expo config --type prebuild` shows
+  updates.url, requestHeaders channel=production, runtimeVersion appVersion,
+  expo-updates autolinked. **Not yet proven on device**: needs one
+  `pnpm device:release` (embeds the update config), one publish
+  (`eas update --channel production --environment production`), then two
+  cold launches on the phone.
+- Open, owner's call: `tasks/todo.md` vs the new `DOCS.md` ledger — the
+  handoff rule (ULTIMATE §11/§14, 2026-11-16) makes `DOCS.md#Tasks` the
+  default but an owner-kept TODO.md wins; nothing migrated until the owner
+  says which this repo has.
+- Undo: `git revert` this commit; delete the `@senik456/earworm` EAS project
+  (dashboard) if abandoned; remove `expo-updates` to fully detach.

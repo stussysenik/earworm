@@ -33,7 +33,7 @@ pnpm device:release
 Builds the Release configuration, embeds the JS bundle, signs with your
 personal Apple team and installs on `senik`. Once installed, the app never
 touches this Mac — no Metro, no dev server, normal app behavior forever.
-JS changes need a rebuild (that's the price of going Metro-free).
+JS changes ship over the air — see **Over-the-air updates** below.
 
 Limits set by the free personal Apple team (not solvable in code):
 - the app **expires about 7 days** after signing — re-run `pnpm device:release`
@@ -48,6 +48,29 @@ Limits set by the free personal Apple team (not solvable in code):
 Untested on this machine so far — the device was `unavailable` when this
 shipped. The Release compile itself is stock Expo; what has never been seen
 is the install on your phone.
+
+## Over-the-air updates (EAS Update)
+
+Configured 2026-11-16: the Release build embeds an `updates.url` and the
+`production` channel (`apps/mobile/app.json` → `updates`). EAS project
+`@senik456/earworm` (Free plan, 1,000 MAU/mo; you are 1) hosts the bundles.
+No EAS Build involved — builds stay local via `pnpm device:release`.
+
+The one-time cost is the first build that embeds the update config:
+`pnpm device:release`. After it installs, JS-only changes ship without a
+rebuild:
+
+```bash
+cd apps/mobile
+npx eas-cli@latest update --channel production --message "what changed" --environment production
+```
+
+The installed app downloads the new bundle on launch; fully quit and reopen
+**twice** to see it (one launch fetches, the next runs it). Native changes —
+new or bumped native packages, plugins, `app.json` native keys, SDK upgrades —
+still need `pnpm device:release`. Re-signing (~7-day free-team expiry) also
+needs the rebuild. Nothing is code-signed to you by default; the manifest
+and assets are verified by hash only.
 
 ### Why the app sometimes looks frozen
 
