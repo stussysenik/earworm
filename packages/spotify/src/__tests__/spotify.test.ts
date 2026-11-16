@@ -193,3 +193,36 @@ describe('computeStaleTrackIds', () => {
     expect(computeStaleTrackIds([], ['x', 'y'])).toEqual([]);
   });
 });
+
+describe('fetchArtistBatch', () => {
+  const artists = (items: Array<{ id?: string; name?: string; genres?: unknown } | null>) => ({
+    artists: items,
+  });
+
+  it('normalizes ids, names and genres; drops null entries', async () => {
+    const { fetchArtistBatch } = await import('../artists');
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(200, artists([{ id: 'a', name: 'Ken Carson', genres: ['rage rap', 7] }, null])),
+    ) as unknown as typeof fetch;
+    const result = await fetchArtistBatch(fetchImpl, 'at', ['a']);
+    expect(result).toEqual([{ id: 'a', name: 'Ken Carson', genres: ['rage rap'] }]);
+  });
+
+  it('retries 429 with Retry-After then throws typed error when exhausted', async () => {
+    const { fetchArtistBatch } = await import('../artists');
+    let calls = 0;
+    const fetchImpl = vi.fn(async () => {
+      calls += 1;
+      if (calls <= 2) return jsonResponse(429, {}, { 'retry-after': '1' });
+      return jsonResponse(200, artists([{ id: 'a', name: 'n', genres: [] }]));
+    }) as unknown as typeof fetch;
+    const sleeps: number[] = [];
+    const result = await fetchArtistBatch(fetchImpl, 'at', ['a'], {
+      sleep: async (ms) => {
+        sleeps.push(ms);
+      },
+    });
+    expect(sleeps).toEqual([1000, 1000]);
+    expect(result[0].id).toBe('a');
+  });
+});

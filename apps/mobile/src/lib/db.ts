@@ -65,6 +65,12 @@ CREATE TABLE IF NOT EXISTS previews (
   provider TEXT NOT NULL DEFAULT 'deezer',
   resolved_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS artist_genres (
+  artist_id TEXT PRIMARY KEY,
+  artist_name TEXT NOT NULL DEFAULT '',
+  genres TEXT NOT NULL DEFAULT '[]',
+  fetched_at TEXT
+);
 CREATE TABLE IF NOT EXISTS enrichment (
   track_id TEXT PRIMARY KEY,
   lyrics_plain TEXT,
@@ -618,4 +624,63 @@ export function resetAll(): void {
   `);
   instance = null;
   db(); // re-migrate
+}
+
+export interface GenreArtist {
+  artistId: string;
+  artistName: string;
+  genres: string[];
+}
+
+export function upsertArtistGenres(
+  rows: ReadonlyArray<{ id: string; name: string; genres: string[] }>,
+): number {
+  const database = db();
+  const statement = database.prepareSync(
+    `INSERT OR REPLACE INTO artist_genres (artist_id, artist_name, genres, fetched_at)
+     VALUES (?, ?, ?, ?)`,
+  );
+  const stamp = new Date().toISOString();
+  try {
+    for (const row of rows) {
+      statement.executeSync([row.id, row.name, JSON.stringify(row.genres), stamp]);
+    }
+  } finally {
+    statement.finalizeSync();
+  }
+  return rows.length;
+}
+
+// Bad rows degrade to empty genres, never crash the library UI.
+export function listGenreArtists(): GenreArtist[] {
+  return db().getAllSync<{ artist_id: string; artist_name: string; genres: string }>(
+    'SELECT artist_id, artist_name, genres FROM artist_genres',
+  ).map((row) => ({
+    artistId: row.artist_id,
+    artistName: row.artist_name,
+    genres: (() => {
+      try {
+        const parsed = JSON.parse(row.genres);
+        return Array.isArray(parsed) ? parsed.filter((g): g is string => typeof g === 'string') : [];
+      } catch {
+        return [];
+      }
+    })(),
+  }));
+}
+
+export function genreArtistCount(): number {
+  const row = db().getFirstSync<{ n: number }>('SELECT COUNT(*) AS n FROM artist_genres');
+  return row?.n ?? 0;
+}
+
+export function listTrackArtistIds(): string[][] {
+  return db().getAllSync<{ artist_ids: string }>('SELECT artist_ids FROM tracks').map((row) => {
+    try {
+      const parsed = JSON.parse(row.artist_ids);
+      return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+    } catch {
+      return [];
+    }
+  });
 }

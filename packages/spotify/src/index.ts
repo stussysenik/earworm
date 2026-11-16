@@ -10,3 +10,5 @@ export { fetchSavedTracks, computeStaleTrackIds } from './library';
 export type { FetchSavedTracksOptions, SavedTrack } from './library';
 export { fetchProfile } from './me';
 export type { SpotifyProfile } from './me';
+export { fetchArtistBatch } from './artists';
+export type { ArtistGenre } from './artists';
