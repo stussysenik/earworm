@@ -1,3 +1,15 @@
+## 2026-11-16 — `pnpm device:release`: the Metro-free build
+
+- Owner asked for the one command that installs a build that never needs the
+  dev server. Added `pnpm device:release` → `pnpm -C apps/mobile exec expo run:ios
+  --configuration Release --device senik` (flag verified in `expo run:ios --help`;
+  signing is the existing automatic-personal-team path, `CODE_SIGN_STYLE =
+  Automatic` reasserted by `plugins/withAutomaticSigning.js`). Release bundle
+  embeds the JS, so Metro is not involved at runtime; weekly re-sign on the
+  free personal team (~7 days) is the standing trade-off. **Untested on device**
+  — the phone went `unavailable` before a Release build could be run; README
+  says so instead of pretending.
+
 ## 2026-11-16 — `pnpm device`: one-command install, dev-freeze note
 
 - Owner asked for a single command instead of the two-terminal loop. Added a

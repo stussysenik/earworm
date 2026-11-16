@@ -24,6 +24,31 @@ first run is slow (native compile); after that it rebuilds only when native
 code or signing changed. If it errors with `No device … matching`, the phone
 is not reachable (`xcrun devicectl list devices` must say `available (paired)`).
 
+## Standalone build (phone, no Metro)
+
+```bash
+pnpm device:release
+```
+
+Builds the Release configuration, embeds the JS bundle, signs with your
+personal Apple team and installs on `senik`. Once installed, the app never
+touches this Mac — no Metro, no dev server, normal app behavior forever.
+JS changes need a rebuild (that's the price of going Metro-free).
+
+Limits set by the free personal Apple team (not solvable in code):
+- the app **expires about 7 days** after signing — re-run `pnpm device:release`
+  weekly and it is back
+- runs only on **your own** iPhone; TestFlight / App Store / sharing with
+  anyone needs the $99/yr Apple Developer Program
+- `ios/` is generated — never edit it; signing bugs live in
+  `docs/ios-device-build.md` (Mullvad owns the route, stale
+  `.mobileprovision` in `~/Library/Developer/Xcode/UserData/Provisioning Profiles/`,
+  charge-only cable)
+
+Untested on this machine so far — the device was `unavailable` when this
+shipped. The Release compile itself is stock Expo; what has never been seen
+is the install on your phone.
+
 ### Why the app sometimes looks frozen
 
 Dev builds cold-reload on every JS change — during that window the app ignores
