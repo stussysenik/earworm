@@ -1,45 +1,30 @@
 import { Tabs } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
-import { useTheme } from '@/theme';
+import type { TabsScreenOptions } from 'expo-router/build/layouts/Tabs';
+import { useTokens } from '@/theme';
+import { AppTabBar, type AppTabBarProps } from '@/components/AppTabBar';
+import { readTabOrder } from '@/lib/tabOrder';
 
-// The mock's IA: four tabs — Today, Decks, Library, Stats. Review, track,
-// artist, album, settings and streak are pushed on top (no tab bar there).
-const TABS = [
-  { name: 'index', label: 'TODAY', icon: 'today-outline' },
-  { name: 'decks', label: 'DECKS', icon: 'layers-outline' },
-  { name: 'library', label: 'LIBRARY', icon: 'albums-outline' },
-  { name: 'stats', label: 'STATS', icon: 'stats-chart-outline' },
-] as const;
-
+// Routes never move. Only the bar's display order is a preference, and AppTabBar
+// reads it directly so a save applies without remounting the navigator.
 export default function TabsLayout() {
-  const { palette } = useTheme();
+  const t = useTokens();
+  const order = readTabOrder();
+  const options = {
+    headerShown: false,
+    contentStyle: { backgroundColor: t.bg },
+  } as unknown as TabsScreenOptions;
+
   return (
     <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarStyle: {
-          backgroundColor: palette.panel,
-          borderTopColor: palette.line,
-          height: 78,
-          paddingTop: 10,
-        },
-        tabBarActiveTintColor: palette.accent,
-        tabBarInactiveTintColor: palette.faint,
-        tabBarLabelStyle: {
-          fontFamily: 'Menlo',
-          fontSize: 9.5,
-          letterSpacing: 0.4,
-        },
-      }}
+      // A navigator-level prop: screenOptions.tabBar is ignored by Expo Router.
+      tabBar={(props) => <AppTabBar {...(props as AppTabBarProps)} />}
+      screenOptions={options}
     >
-      {TABS.map(({ name, label, icon }) => (
+      {order.map((name) => (
         <Tabs.Screen
           key={name}
-          name={name}
-          options={{
-            tabBarLabel: label,
-            tabBarIcon: ({ color }) => <Ionicons name={icon} size={21} color={color as string} />,
-          }}
+          // The preference key "today" maps to the index.tsx route.
+          name={name === 'today' ? 'index' : name}
         />
       ))}
     </Tabs>
