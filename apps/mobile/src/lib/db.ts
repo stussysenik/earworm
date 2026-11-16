@@ -75,6 +75,20 @@ CREATE TABLE IF NOT EXISTS decks (
   default_mode TEXT NOT NULL DEFAULT 'id',
   created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS playlists (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  owner_name TEXT NOT NULL DEFAULT '',
+  track_count INTEGER NOT NULL DEFAULT 0,
+  synced_at TEXT
+);
+CREATE TABLE IF NOT EXISTS playlist_tracks (
+  playlist_id TEXT NOT NULL,
+  track_id TEXT NOT NULL,
+  position INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (playlist_id, track_id)
+);
+CREATE INDEX IF NOT EXISTS idx_playlist_tracks_track ON playlist_tracks(track_id);
 CREATE TABLE IF NOT EXISTS artist_genres (
   artist_id TEXT PRIMARY KEY,
   artist_name TEXT NOT NULL DEFAULT '',
@@ -134,6 +148,11 @@ function migrate(database: SQLiteDatabase): void {
   if (!enrCols.has('genius_at')) {
     database.execSync('ALTER TABLE enrichment ADD COLUMN genius_at INTEGER');
   }
+  // Deezer previews start at an unknown song offset; the sync cursor needs it
+  // to karaoke the 30s excerpt. Persisted per track so it stays calibrated.
+  if (!enrCols.has('offset_ms')) {
+    database.execSync('ALTER TABLE enrichment ADD COLUMN offset_ms INTEGER');
+  }
   if (enrCols.has('fetched_at')) {
     database.execSync('UPDATE enrichment SET lyrics_at = fetched_at, genius_at = fetched_at');
   }
@@ -192,6 +211,10 @@ export interface DeckFilter {
   releaseFrom?: number;
   releaseTo?: number;
   genre?: string;
+  /** Cards whose stability is below this many days (built-in "weak spots"). */
+  weak?: boolean;
+  /** A Spotify playlist as the deck source. */
+  playlistId?: string;
 }
 
 export interface QueueOptions {
@@ -256,7 +279,9 @@ export function upsertTracks(
     artistIds?: string[];
   }>,
   source: TrackSource,
+  opts: { schedule?: boolean } = {},
 ): number {
+  const schedule = opts.schedule !== false;
   const fetchedAt = new Date().toISOString();
   const database = db();
   const statement = database.prepareSync(
@@ -288,8 +313,10 @@ export function upsertTracks(
   } finally {
     statement.finalizeSync();
   }
-  ensureCards(getSegmentStrategy());
-  setSetting('lastSyncAt', new Date().toISOString());
+  if (schedule) {
+    ensureCards(getSegmentStrategy());
+    setSetting('lastSyncAt', new Date().toISOString());
+  }
   return tracks.length;
 }
 
@@ -315,9 +342,15 @@ export function dropDemoLibrary(): number {
 
 // Sync reconciliation: rows below are spotify-sourced only; vanished ids get
 // unavailable_at stamped, never deleted — FSRS history is per song.
+// Playlist-only tracks are exempt: they are not the saved library, so a
+// library sync must not mark them gone.
 export function knownSpotifyTrackIds(): string[] {
   return db()
-    .getAllSync<{ track_id: string }>(`SELECT track_id FROM tracks WHERE source = 'spotify'`)
+    .getAllSync<{ track_id: string }>(
+      `SELECT track_id FROM tracks
+        WHERE source = 'spotify'
+          AND track_id NOT IN (SELECT track_id FROM playlist_tracks)`,
+    )
     .map((row) => row.track_id);
 }
 
@@ -437,7 +470,16 @@ export function getDueCards(
   );
 
   if (filter) {
-    rows = rows.filter((row) => matchesDeckFilter(row, filter, opts.genreMatch));
+    const playlistIds = filter.playlistId ? new Set(listPlaylistTrackIds(filter.playlistId)) : null;
+    rows = rows.filter((row) =>
+      matchesDeckFilter(row, filter, opts.genreMatch, playlistIds ? (id) => playlistIds.has(id) : undefined),
+    );
+    if (filter.weak) {
+      rows = rows.filter((row) => {
+        const card = parseCardPayload(row.payload);
+        return (card.stability ?? 0) < 7;
+      });
+    }
   }
 
   const queue = rows.map((row) => {
@@ -456,8 +498,10 @@ export function getDueCards(
 }
 
 // Deck predicates — one place, shared by the queue and the deck-builder counts.
+// A playlist deck filters by track id; the set is built once by the caller.
 export function matchesDeckFilter(
   row: {
+    track_id?: string;
     artist: string;
     album: string;
     release_date: string | null;
@@ -465,7 +509,13 @@ export function matchesDeckFilter(
   },
   filter: DeckFilter,
   genreMatch?: (artistIds: string[]) => boolean,
+  playlistMatch?: (trackId: string) => boolean,
 ): boolean {
+  if (filter.playlistId) {
+    if (!playlistMatch || row.track_id === undefined || !playlistMatch(row.track_id)) {
+      return false;
+    }
+  }
   if (filter.artist && !row.artist.toLowerCase().includes(filter.artist.trim().toLowerCase())) {
     return false;
   }
@@ -620,6 +670,7 @@ export interface EnrichmentRow {
   description: string | null;
   lyrics_at: number | null;
   genius_at: number | null;
+  offset_ms: number | null;
 }
 
 export function getEnrichment(trackId: string): EnrichmentRow | null {
@@ -824,6 +875,14 @@ export function deleteDeckRow(id: string): void {
 
 // --- Stats -----------------------------------------------------------------
 
+export function weakCardCount(): number {
+  const row = db().getFirstSync<{ n: number }>(
+    `SELECT COUNT(*) AS n FROM fsrs_cards
+      WHERE CAST(json_extract(payload, '$.stability') AS REAL) < 7`,
+  );
+  return row?.n ?? 0;
+}
+
 export function reviewedCardCount(): number {
   const row = db().getFirstSync<{ n: number }>(
     `SELECT COUNT(*) AS n FROM fsrs_cards
@@ -894,5 +953,88 @@ export function listSimilarTracks(trackId: string, limit = 8): Array<{
       ORDER BY sameAlbum DESC, t2.added_at DESC
       LIMIT ?`,
     [trackId, limit],
+  );
+}
+
+// ---- Spotify playlists ----------------------------------------------------
+
+export interface PlaylistRow {
+  id: string;
+  name: string;
+  owner_name: string;
+  track_count: number;
+  synced_at: string | null;
+}
+
+// The list is mirrored, not derived — the deck builder and the queue read it
+// without touching the network. Sync replaces the whole row set each run.
+export function upsertPlaylists(
+  playlists: ReadonlyArray<{
+    id: string;
+    name: string;
+    ownerName: string;
+    trackCount: number;
+  }>,
+): void {
+  const syncedAt = new Date().toISOString();
+  const database = db();
+  const statement = database.prepareSync(
+    `INSERT OR REPLACE INTO playlists (id, name, owner_name, track_count, synced_at)
+     VALUES (?, ?, ?, ?, ?)`,
+  );
+  try {
+    for (const playlist of playlists) {
+      statement.executeSync([
+        playlist.id,
+        playlist.name,
+        playlist.ownerName,
+        Math.max(0, Math.floor(playlist.trackCount)),
+        syncedAt,
+      ]);
+    }
+  } finally {
+    statement.finalizeSync();
+  }
+}
+
+export function replacePlaylistTracks(playlistId: string, trackIds: readonly string[]): void {
+  const database = db();
+  database.runSync('DELETE FROM playlist_tracks WHERE playlist_id = ?', [playlistId]);
+  const statement = database.prepareSync(
+    'INSERT OR REPLACE INTO playlist_tracks (playlist_id, track_id, position) VALUES (?, ?, ?)',
+  );
+  try {
+    trackIds.forEach((trackId, position) => {
+      statement.executeSync([playlistId, trackId, position]);
+    });
+  } finally {
+    statement.finalizeSync();
+  }
+}
+
+export function listPlaylists(): PlaylistRow[] {
+  return db().getAllSync<PlaylistRow>(
+    'SELECT id, name, owner_name, track_count, synced_at FROM playlists ORDER BY name COLLATE NOCASE',
+  );
+}
+
+export function listPlaylistTrackIds(playlistId: string): string[] {
+  return db()
+    .getAllSync<{ track_id: string }>(
+      'SELECT track_id FROM playlist_tracks WHERE playlist_id = ?',
+      [playlistId],
+    )
+    .map((row) => row.track_id);
+}
+
+// Excerpt offset calibration: the Deezer preview starts at an unknown point in
+// the song, so the karaoke cursor needs the offset to line up with what the
+// user hears. One write per calibration tap; kept forever like the lyrics.
+export function setLyricsOffset(trackId: string, offsetMs: number): void {
+  const clamped = Math.max(0, Math.trunc(offsetMs));
+  db().runSync(
+    `INSERT INTO enrichment (track_id, offset_ms) VALUES (?, ?)
+     ON CONFLICT(track_id) DO UPDATE SET offset_ms = excluded.offset_ms`,
+    [trackId, clamped],
   );
 }

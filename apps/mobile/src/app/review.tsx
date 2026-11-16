@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Linking, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { playSource, seekPlayback, stopPlayback, usePlayback } from '@/lib/player';
 import { Ionicons } from '@expo/vector-icons';
 import { spacing, radius, target } from '@earworm/ui';
 import {
@@ -83,10 +83,8 @@ export default function ReviewScreen() {
   const [demoUri, setDemoUri] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const uri = previewUrl ?? demoUri;
-  const player = useAudioPlayer(uri ? { uri } : null);
-  const status = useAudioPlayerStatus(player);
+  const playback = usePlayback();
   const started = useRef(false);
-  const boundPlayer = useRef<typeof player | null>(null);
   const [enrichment, setEnrichment] = useState<EnrichmentRow | null>(null);
   const [lyricsOpen, setLyricsOpen] = useState(false);
   const [mode, setMode] = useState<'id' | 'lyrics'>(() =>
@@ -187,27 +185,26 @@ export default function ReviewScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, current?.track_id]);
 
+  // The window inside the 30s preview that this card always hears.
+  const snippetOffsetSec = useMemo(() => {
+    if (!current) return 0;
+    const windowSec = Math.max(1, PREVIEW_SECONDS - snippetSeconds);
+    return stableHash(`${current.track_id}:${current.segment_index}`) % windowSec;
+  }, [current, snippetSeconds]);
+
   // A preview is a 30s MP3, so the snippet is a window inside it: seek on the
   // rising edge, play natively, let the timer stop at snippetSeconds. The same
   // card always hears the same window; different cards land elsewhere.
   useEffect(() => {
-    // A new player (demo → preview swap) has nothing played yet; without this
-    // the source that arrives after the tap would never start.
-    if (boundPlayer.current !== player) {
-      boundPlayer.current = player;
-      started.current = false;
-    }
     if (!playing) {
       started.current = false;
-      player.pause();
+      stopPlayback();
       return;
     }
-    if (started.current || !status.isLoaded) return;
+    if (started.current || !playback.isLoaded || !uri) return;
     started.current = true;
-    const windowSec = Math.max(1, PREVIEW_SECONDS - snippetSeconds);
-    const offset = stableHash(`${current?.track_id ?? ''}:${current?.segment_index ?? 0}`) % windowSec;
-    void player.seekTo(offset).then(() => player.play());
-  }, [playing, status.isLoaded, player, snippetSeconds, current?.track_id, current?.segment_index]);
+    playSource(uri, snippetOffsetSec);
+  }, [playing, playback.isLoaded, uri, snippetOffsetSec]);
 
   useEffect(() => {
     const tick = 100;
@@ -580,7 +577,17 @@ export default function ReviewScreen() {
         </View>
 
         <View style={{ marginTop: spacing.lg }}>
-          <Waveform seed={`${current.track_id}:${current.segment_index}`} progress={progress} height={96} />
+          <Waveform
+            seed={`${current.track_id}:${current.segment_index}`}
+            progress={progress}
+            height={96}
+            onSeek={(fraction) => {
+              // Fraction of the window, not of the whole 30s — the listen
+              // stays inside the snippet this card is allowed to hear.
+              setElapsedMs(Math.round(fraction * snippetSeconds * 1000));
+              seekPlayback(snippetOffsetSec + fraction * snippetSeconds);
+            }}
+          />
         </View>
 
         <View
@@ -595,17 +602,41 @@ export default function ReviewScreen() {
           <A11yPressable
             label={playing ? 'Pause snippet' : `Play snippet, ${snippetSeconds} seconds`}
             onPress={() => setPlaying((v) => !v)}
+            disabled={!uri}
             style={{
               width: 64,
               height: 64,
               borderRadius: 32,
               borderWidth: 1.5,
-              borderColor: t.accent,
+              borderColor: uri ? t.accent : t.line,
               alignItems: 'center',
               justifyContent: 'center',
+              opacity: uri ? 1 : 0.5,
             }}
           >
-            <Ionicons name={playing ? 'pause' : 'play'} size={28} color={t.accent} />
+            <Ionicons name={playing ? 'pause' : 'play'} size={28} color={uri ? t.accent : t.faint} />
+          </A11yPressable>
+          <A11yPressable
+            label="Replay from the start of the window"
+            onPress={() => {
+              if (!uri) return;
+              setElapsedMs(0);
+              seekPlayback(snippetOffsetSec);
+              setPlaying(true);
+            }}
+            disabled={!uri}
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 22,
+              borderWidth: 1,
+              borderColor: t.line,
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: uri ? 1 : 0.5,
+            }}
+          >
+            <Ionicons name="refresh" size={18} color={uri ? t.muted : t.faint} />
           </A11yPressable>
           <Text
             accessibilityLabel={`${remaining} seconds remaining`}

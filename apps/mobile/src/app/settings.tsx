@@ -23,6 +23,7 @@ import {
   isConnected,
   signOutAndErase,
   syncLibrary,
+  syncPlaylists,
 } from '@/lib/auth';
 import { syncArtistGenres } from '@/lib/genres';
 import { A11yPressable } from '@/components/A11yPressable';
@@ -43,6 +44,8 @@ export default function SettingsScreen() {
   const [connected, setConnected] = useState<boolean | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [genresSyncing, setGenresSyncing] = useState(false);
+  const [playlistsSyncing, setPlaylistsSyncing] = useState(false);
+  const [playlistsNote, setPlaylistsNote] = useState<string | null>(null);
   const [genreCount, setGenreCount] = useState(0);
   const [genreProgress, setGenreProgress] = useState<{ done: number; total: number } | null>(null);
   const [genresNote, setGenresNote] = useState<string | null>(null);
@@ -145,6 +148,28 @@ export default function SettingsScreen() {
     } finally {
       setGenresSyncing(false);
       setGenreProgress(null);
+    }
+  }, []);
+
+  // A token granted before the playlist scope existed gets a 403 here — the
+  // message says reconnect rather than reporting an empty playlist list.
+  const syncPlaylistsNow = useCallback(async () => {
+    setPlaylistsSyncing(true);
+    setPlaylistsNote(null);
+    try {
+      const { playlists, tracks } = await syncPlaylists(CLIENT_ID);
+      setPlaylistsNote(`${playlists} playlist${playlists === 1 ? '' : 's'} · ${tracks} tracks ready as decks.`);
+      setTracks(trackCount());
+      setLibraryCards(countTotalCards(getSegmentStrategy()));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Playlist sync failed.';
+      setPlaylistsNote(
+        /403/.test(message)
+          ? 'Reconnect Spotify — playlists need the new playlist-read-private scope.'
+          : message,
+      );
+    } finally {
+      setPlaylistsSyncing(false);
     }
   }, []);
 
@@ -313,7 +338,7 @@ export default function SettingsScreen() {
               Connected as{' '}
               {account?.displayName ||
                 (account?.userId ? `${account.userId.slice(0, 8)}…` : 'your account')}
-              {' · '}user-library-read only
+              {' · '}user-library-read · playlist-read-private
             </Text>
             <Text style={{ color: t.faint, fontSize: 11, marginTop: 4, marginBottom: spacing.md }}>
               Last synced: {formatSync(getSetting('lastSyncAt'))}
@@ -370,6 +395,29 @@ export default function SettingsScreen() {
               </A11yPressable>
               {genresNote ? (
                 <Text style={{ color: t.faint, fontSize: 11, marginTop: 4 }}>{genresNote}</Text>
+              ) : null}
+              <A11yPressable
+                label="Sync Spotify playlists"
+                onPress={syncPlaylistsNow}
+                disabled={playlistsSyncing || !CLIENT_ID}
+                style={{
+                  height: target,
+                  borderRadius: radius.md,
+                  borderWidth: 1,
+                  borderColor: t.line,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  opacity: playlistsSyncing ? 0.7 : 1,
+                }}
+              >
+                {playlistsSyncing ? (
+                  <ActivityIndicator color={t.ink} />
+                ) : (
+                  <Text style={{ color: t.ink, fontWeight: '600' }}>Sync playlists</Text>
+                )}
+              </A11yPressable>
+              {playlistsNote ? (
+                <Text style={{ color: t.faint, fontSize: 11, marginTop: 4 }}>{playlistsNote}</Text>
               ) : null}
               <A11yPressable
                 label="Disconnect Spotify"

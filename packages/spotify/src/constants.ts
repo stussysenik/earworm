@@ -1,4 +1,4 @@
-export const SCOPES = ['user-library-read'] as const;
+export const SCOPES = ['user-library-read', 'playlist-read-private'] as const;
 export const REDIRECT_URI = 'earworm://spotify-auth-callback';
 
 // Public PKCE client: no client secret exists on device (Spotify security,

@@ -67,42 +67,6 @@ export default function DeckScreen() {
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
           <A11yPressable
-            label="Open library"
-            onPress={() => router.push('/library')}
-            style={{
-              height: target,
-              width: target,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Ionicons name="albums-outline" size={24} color={t.muted} />
-          </A11yPressable>
-          <A11yPressable
-            label="Decks"
-            onPress={() => router.push('/decks')}
-            style={{
-              height: target,
-              width: target,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Ionicons name="layers-outline" size={24} color={t.muted} />
-          </A11yPressable>
-          <A11yPressable
-            label="Stats"
-            onPress={() => router.push('/stats')}
-            style={{
-              height: target,
-              width: target,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Ionicons name="stats-chart-outline" size={24} color={t.muted} />
-          </A11yPressable>
-          <A11yPressable
             label={`Streak stamp: ${streak} days. Open the stamp card.`}
             onPress={() => router.push('/streak')}
             style={{
@@ -187,65 +151,71 @@ export default function DeckScreen() {
         </A11yPressable>
       </View>
 
-      <Text
-        style={{
-          color: t.faint,
-          fontSize: 10,
-          letterSpacing: 1.6,
-          fontFamily: 'Menlo',
-          paddingHorizontal: spacing.lg,
-          paddingTop: spacing.xl,
-          paddingBottom: spacing.sm,
-        }}
-      >
-        UP NEXT
-      </Text>
-      <FlatList
-        data={upNext}
-        keyExtractor={(item) => `${item.track_id}:${item.segment_index}`}
-        contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 48 }}
-        renderItem={({ item }) => (
-          <View
+      {/* Active recall beats recognition: the upcoming queue names the next
+          answers, so it stays visible only when the mode already shows info. */}
+      {getSetting('review.mode', 'id') !== 'id' ? (
+        <>
+          <Text
             style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: spacing.md,
-              paddingVertical: spacing.md,
-              borderTopWidth: 1,
-              borderTopColor: t.line,
+              color: t.faint,
+              fontSize: 10,
+              letterSpacing: 1.6,
+              fontFamily: 'Menlo',
+              paddingHorizontal: spacing.lg,
+              paddingTop: spacing.xl,
+              paddingBottom: spacing.sm,
             }}
           >
-            <TrackArtwork title={item.title} artworkUrl={item.artwork_url} size={48} />
-            <View style={{ flex: 1 }}>
-              <Text
-                numberOfLines={1}
-                style={{ color: t.ink, fontSize: 15, fontWeight: '600' }}
-              >
-                {item.title}
-              </Text>
-              <Text numberOfLines={1} style={{ color: t.muted, fontSize: 13 }}>
-                {item.artist}
-              </Text>
-            </View>
-            <Text
-              style={{
-                color: t.faint,
-                fontSize: 10,
-                fontFamily: 'Menlo',
-                letterSpacing: 1,
-              }}
-            >
-              {item.segment_index > 0 ? `SEG ${item.segment_index + 1}` : 'NOW'}
-            </Text>
-          </View>
-        )}
-        ListEmptyComponent={
-          <Text style={{ color: t.muted, fontSize: 13, paddingTop: spacing.xl }}>
-            Nothing due right now. FSRS will surface these songs again when they start
-            fading.
+            UP NEXT
           </Text>
-        }
-      />
+          <FlatList
+            data={upNext}
+            keyExtractor={(item) => `${item.track_id}:${item.segment_index}`}
+            contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 48 }}
+            renderItem={({ item }) => (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: spacing.md,
+                  paddingVertical: spacing.md,
+                  borderTopWidth: 1,
+                  borderTopColor: t.line,
+                }}
+              >
+                <TrackArtwork title={item.title} artworkUrl={item.artwork_url} size={48} />
+                <View style={{ flex: 1 }}>
+                  <Text
+                    numberOfLines={1}
+                    style={{ color: t.ink, fontSize: 15, fontWeight: '600' }}
+                  >
+                    {item.title}
+                  </Text>
+                  <Text numberOfLines={1} style={{ color: t.muted, fontSize: 13 }}>
+                    {item.artist}
+                  </Text>
+                </View>
+                <Text
+                  style={{
+                    color: t.faint,
+                    fontSize: 10,
+                    fontFamily: 'Menlo',
+                    letterSpacing: 1,
+                  }}
+                >
+                  {item.segment_index > 0 ? `SEG ${item.segment_index + 1}` : 'NOW'}
+                </Text>
+              </View>
+            )}
+            ListEmptyComponent={
+              <Text style={{ color: t.muted, fontSize: 13, paddingTop: spacing.xl }}>
+                Nothing due right now. FSRS will surface these songs again when they start
+                fading.
+              </Text>
+            }
+          />
+        </>
+      ) : null}
     </View>
   );
 }

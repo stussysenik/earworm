@@ -63,21 +63,23 @@ Rules that hold in every state:
 | NEWEST | `added_at DESC` | — |
 
 Deck filter: artist/album substring (case-insensitive), decade, release-year
-range, genre (per-artist; a card matches if any artist carries the genre).
-Order applies after the filter. A deck ALSO applies its saved
-`orderMode` and `defaultMode` (SONG ID | LYRICS) on selection.
+range, genre (per-artist; a card matches if any artist carries the genre), weak
+(stability < 7 days), or playlistId (a `playlist_tracks` id set built once per
+queue). Order applies after the filter. A named preset ALSO applies its saved
+`orderMode` and `defaultMode` (SONG ID | LYRICS) on selection; a playlist deck
+keeps the user's current order and mode.
 
 ## 3. Screens and their jobs
 
 | Screen | Job | Owns |
 |---|---|---|
-| / (Today) | launch surface; due count, streak, up-next, library size | session entry |
+| / (Today) | launch surface; due count, streak, library size; up-next shown only when `review.mode` is LYRICS — blind (SONG ID) hides the answer list | session entry |
 | /library | browse 2,028 tracks: search, artists, albums, A–Z rail, date toggle | metadata read |
-| /track/[id] | one song: audio (preview), lyrics (synced transcript + tap-to-seek), credits, history, SIMILAR | detail read |
+| /track/[id] | one song: audio (preview), lyrics (SYNCED karaoke w/ per-track excerpt OFFSET persisted on device, or FULL text), credits, history, SIMILAR | detail read |
 | /review | the loop (§1) | grading writes |
-| /decks | named presets; create/list/start/delete; sets order + mode | decks table |
+| /decks | named presets + SPOTIFY PLAYLISTS (mirror of the account's playlists; one tap starts the playlist as a deck) | decks + playlists tables |
 | /stats | retention 30d, coverage, streak, decade/genre bars, weakest 10 | read-only |
-| /settings | appearance, sync (tracks, genres), account, strategy, goal | meta + accounts |
+| /settings | appearance, sync (tracks, genres, playlists), account, strategy, goal | meta + accounts |
 | /streak | month stamps | streak reads |
 
 ## 4. HIG pass — code-checked, device-unverified
@@ -96,6 +98,8 @@ Order applies after the filter. A deck ALSO applies its saved
 
 ## 5. Verification
 
-- Typecheck (all packages) clean; vitest 46 core + 17 spotify green.
-- **Unverified on device** — CoreDevice 1011 while Mullvad owns the default
-  route. Nothing above was seen on screen.
+- Typecheck (all packages) clean; vitest 46 core + 20 spotify green.
+- Tab IA moved to an expo-router `(tabs)` group (Today/Decks/Library/Stats);
+  pushed screens stay on the root stack without a tab bar.
+- **Unverified on device** — owner runs it (device went `unavailable`
+  mid-verification; CoreDevice 1011 while Mullvad owned the route, since stopped).

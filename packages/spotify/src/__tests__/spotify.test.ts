@@ -3,6 +3,7 @@ import { buildAuthorizeUrl } from '../authorize';
 import { exchangeCodeForToken, SpotifyApiError } from '../auth';
 import { computeStaleTrackIds, fetchSavedTracks } from '../library';
 import { fetchProfile } from '../me';
+import { fetchPlaylistTracks, fetchPlaylists } from '../playlists';
 
 function jsonResponse(status: number, body: unknown, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
@@ -173,6 +174,66 @@ describe('fetchProfile', () => {
       jsonResponse(200, { display_name: 'No Id' }),
     ) as unknown as typeof fetch;
     await expect(fetchProfile(fetchImpl, 'at')).rejects.toMatchObject({ status: 502 });
+  });
+});
+
+describe('fetchPlaylists', () => {
+  it('paginates the user’s playlists and normalizes owner + track count', async () => {
+    const secondUrl = 'https://api.spotify.com/v1/me/playlists?offset=50&limit=50';
+    const fetchImpl = vi.fn(async (url: RequestInfo | URL) => {
+      if (String(url).includes('offset=50')) {
+        return jsonResponse(200, {
+          items: [
+            { id: 'p2', name: 'Late Night', owner: { display_name: 'Senik' }, tracks: { total: 42 } },
+          ],
+          next: null,
+        });
+      }
+      return jsonResponse(200, {
+        items: [
+          { id: 'p1', name: 'Gym', owner: { display_name: 'Senik' }, tracks: { total: 120 } },
+          { id: 'broken' },
+        ],
+        next: secondUrl,
+      });
+    }) as unknown as typeof fetch;
+    const playlists = await fetchPlaylists(fetchImpl, 'at');
+    expect(playlists).toEqual([
+      { id: 'p1', name: 'Gym', ownerName: 'Senik', trackCount: 120 },
+      { id: 'p2', name: 'Late Night', ownerName: 'Senik', trackCount: 42 },
+    ]);
+  });
+
+  it('throws the typed 403 when the token lacks the playlist scope', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(403, { error: { status: 403, message: 'Insufficient scope' } }),
+    ) as unknown as typeof fetch;
+    await expect(fetchPlaylists(fetchImpl, 'at')).rejects.toMatchObject({ status: 403 });
+  });
+});
+
+describe('fetchPlaylistTracks', () => {
+  const rawTrack = (id: string) => ({
+    added_at: '2026-02-01T00:00:00Z',
+    track: {
+      id,
+      name: `Song ${id}`,
+      duration_ms: 200_000,
+      artists: [{ id: 'a1', name: 'Artist' }],
+      album: { name: 'Album', images: [{ url: 'https://img/x' }] },
+    },
+  });
+
+  it('walks every page and drops null tracks', async () => {
+    const secondUrl = 'https://api.spotify.com/v1/playlists/p1/tracks?offset=50&limit=50';
+    const fetchImpl = vi.fn(async (url: RequestInfo | URL) => {
+      if (String(url).includes('offset=50')) {
+        return jsonResponse(200, { items: [rawTrack('b')], next: null });
+      }
+      return jsonResponse(200, { items: [rawTrack('a'), { added_at: null, track: null }], next: secondUrl });
+    }) as unknown as typeof fetch;
+    const tracks = await fetchPlaylistTracks(fetchImpl, 'at', 'p1');
+    expect(tracks.map((t) => t.trackId)).toEqual(['a', 'b']);
   });
 });
 

@@ -11,10 +11,12 @@ import {
   describeDeck,
   getActiveDeckId,
   listDecks,
+  listPlaylistDecks,
   removeDeck,
   setActiveDeck,
   type Deck,
   type DeckDefaultMode,
+  type PlaylistDeck,
 } from '@/lib/decks';
 import { genreFacets, type GenreFacet } from '@/lib/genres';
 import { useTokens } from '@/theme';
@@ -35,6 +37,7 @@ export default function DecksScreen() {
   const t = useTokens();
   const [decks, setDecks] = useState<Deck[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [playlistDecks, setPlaylistDecks] = useState<PlaylistDeck[]>([]);
   const [name, setName] = useState('');
   const [decade, setDecade] = useState<number | null>(null);
   const [genre, setGenre] = useState<string | null>(null);
@@ -48,6 +51,7 @@ export default function DecksScreen() {
     useCallback(() => {
       setDecks(listDecks());
       setActiveId(getActiveDeckId());
+      setPlaylistDecks(listPlaylistDecks());
       setDecades(decadeFacets().slice(0, 6));
       setGenres(genreFacets(8));
     }, []),
@@ -284,6 +288,56 @@ export default function DecksScreen() {
               </Text>
             </A11yPressable>
           </View>
+        </View>
+
+        {/* Spotify playlists */}
+        <View style={{ gap: spacing.md }}>
+          <Text style={{ color: t.faint, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 2 }}>
+            SPOTIFY PLAYLISTS
+          </Text>
+          {playlistDecks.length === 0 ? (
+            <Text style={{ color: t.faint, fontSize: 12, lineHeight: 18 }}>
+              Sync playlists in Settings to train on one directly.
+            </Text>
+          ) : (
+            playlistDecks.map((deck) => {
+              const isActive = deck.id === activeId;
+              return (
+                <A11yPressable
+                  key={deck.id}
+                  label={`Start playlist ${deck.name}, ${deck.trackCount} tracks`}
+                  onPress={() => start(deck)}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: spacing.md,
+                    borderWidth: 1,
+                    borderColor: isActive ? t.accent : t.line,
+                    borderRadius: radius.sm,
+                    padding: spacing.md,
+                  }}
+                >
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text
+                      numberOfLines={1}
+                      style={{ color: t.ink, fontSize: 15, fontWeight: '800', letterSpacing: 0.4 }}
+                    >
+                      {deck.name}
+                      {isActive ? (
+                        <Text style={{ color: t.accent, fontSize: 9, fontFamily: 'Menlo', letterSpacing: 1.4 }}>
+                          {' '}· ACTIVE
+                        </Text>
+                      ) : null}
+                    </Text>
+                    <Text numberOfLines={1} style={{ color: t.muted, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 0.6 }}>
+                      {deck.ownerName ? `${deck.ownerName} · ` : ''}{deck.trackCount} TRACKS
+                    </Text>
+                  </View>
+                  <Ionicons name="play-circle-outline" size={26} color={isActive ? t.accent : t.faint} />
+                </A11yPressable>
+              );
+            })
+          )}
         </View>
 
         {/* Saved decks */}

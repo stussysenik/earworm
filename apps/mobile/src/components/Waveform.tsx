@@ -9,26 +9,43 @@ interface Props {
   /** 0–1 played fraction of the snippet. */
   progress: number;
   height?: number;
+  /** Drag/tap horizontally across the wave to scrub; absent = progress only. */
+  onSeek?: (fraction: number) => void;
 }
 
 const BAR_COUNT = 84;
 
 // The envelope is derived, not stored — any agent can regenerate it
 // deterministically from the track id.
-export function Waveform({ seed, progress, height = 96 }: Props) {
+export function Waveform({ seed, progress, height = 96, onSeek }: Props) {
   const t = useTokens();
   const [width, setWidth] = useState(0);
   const bars = useMemo(() => seededEnvelope(seed, BAR_COUNT), [seed]);
   const barWidth = width > 0 ? (width / BAR_COUNT) * 0.62 : 0;
   const gap = width > 0 ? (width / BAR_COUNT) * 0.38 : 0;
   const clamped = Math.min(1, Math.max(0, progress));
+  const scrubTo = (x: number) => {
+    if (width > 0 && onSeek) onSeek(Math.min(1, Math.max(0, x / width)));
+  };
 
   return (
     <View
       onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}
-      accessibilityRole="progressbar"
-      accessibilityValue={{ min: 0, max: 100, now: Math.round(clamped * 100) }}
-      accessibilityLabel="Snippet playback progress"
+      {...(onSeek
+        ? {
+            onStartShouldSetResponder: () => true,
+            onResponderGrant: (event) => scrubTo(event.nativeEvent.locationX),
+            onResponderMove: (event) => scrubTo(event.nativeEvent.locationX),
+            accessibilityRole: 'slider' as const,
+            accessibilityLabel: 'Seek through the audio',
+            accessibilityValue: { min: 0, max: 100, now: Math.round(clamped * 100) },
+            accessibilityHint: 'Drag horizontally to scrub',
+          }
+        : {
+            accessibilityRole: 'progressbar' as const,
+            accessibilityValue: { min: 0, max: 100, now: Math.round(clamped * 100) },
+            accessibilityLabel: 'Snippet playback progress',
+          })}
       style={{ height }}
     >
       {width > 0 && (

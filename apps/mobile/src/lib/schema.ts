@@ -53,6 +53,20 @@ export const enrichment = sqliteTable('enrichment', {
   geniusAt: integer('genius_at'),
 });
 
+export const playlists = sqliteTable('playlists', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  ownerName: text('owner_name').notNull().default(''),
+  trackCount: integer('track_count').notNull().default(0),
+  syncedAt: text('synced_at'),
+});
+
+export const playlistTracks = sqliteTable('playlist_tracks', {
+  playlistId: text('playlist_id').notNull(),
+  trackId: text('track_id').notNull(),
+  position: integer('position').notNull().default(0),
+});
+
 export const audioMatches = sqliteTable('audio_matches', {
   trackId: text('track_id').primaryKey(),
   youtubeId: text('youtube_id').notNull(),

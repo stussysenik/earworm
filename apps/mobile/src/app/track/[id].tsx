@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking, ScrollView, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Linking, ScrollView, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { listSimilarTracks } from '@/lib/db';
 import { Ionicons } from '@expo/vector-icons';
-import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { pausePlayback, playSource, seekPlayback, stopPlayback, usePlayback } from '@/lib/player';
+import { Waveform } from '@/components/Waveform';
 import { spacing, radius, target } from '@earworm/ui';
 import { A11yPressable } from '@/components/A11yPressable';
 import { TrackArtwork } from '@/components/TrackArtwork';
@@ -12,7 +13,7 @@ import { formatDate, formatDuration } from '@/lib/format';
 import { getDemoAudioUri } from '@/lib/demoAudio';
 import { PREVIEW_SECONDS, parseYouTubeInput, resolveAudio } from '@/lib/audio';
 import { formatTimestamp, parseSyncedLyrics } from '@earworm/core';
-import { getAudioMatch, setAudioMatch, type EnrichmentRow } from '@/lib/db';
+import { getAudioMatch, setAudioMatch, setLyricsOffset, type EnrichmentRow } from '@/lib/db';
 import { ensureEnrichment } from '@/lib/enrichment';
 import { useTokens } from '@/theme';
 
@@ -36,16 +37,19 @@ export default function TrackScreen() {
   const [linkError, setLinkError] = useState<string | null>(null);
   const [enrichment, setEnrichment] = useState<EnrichmentRow | null>(null);
   const [lyricsOpen, setLyricsOpen] = useState(false);
+  const [lyricsView, setLyricsView] = useState<'synced' | 'full'>('synced');
+  // Excerpt calibration: null means "not set on this device yet".
+  const [offsetOverride, setOffsetOverride] = useState<number | null>(null);
   const syncedLines = useRef<ReturnType<typeof parseSyncedLyrics> | null>(null);
   syncedLines.current = enrichment?.lyrics_synced ? parseSyncedLyrics(enrichment.lyrics_synced) : null;
+  const lyricsOffsetMs = Math.max(0, offsetOverride ?? enrichment?.offset_ms ?? 0);
 
   const uri = previewUrl ?? demoUri;
-  const player = useAudioPlayer(uri ? { uri } : null);
-  const status = useAudioPlayerStatus(player);
+  const playback = usePlayback();
   const started = useRef(false);
-  const boundPlayer = useRef<typeof player | null>(null);
+  const uriRef = useRef<string | null>(null);
   const timeRef = useRef(0);
-  timeRef.current = status.currentTime;
+  timeRef.current = playback.currentTime;
 
   useFocusEffect(
     useCallback(() => {
@@ -93,40 +97,66 @@ export default function TrackScreen() {
   // Native preview playback: seek to the chosen start on the rising edge, then
   // let the clock stop the window. No WebView involved in making sound.
   useEffect(() => {
-    // Preview arriving after the tap swaps the player; the new one must start.
-    if (boundPlayer.current !== player) {
-      boundPlayer.current = player;
+    if (uriRef.current !== uri) {
+      uriRef.current = uri;
       started.current = false;
     }
     if (!playing) {
       started.current = false;
-      player.pause();
+      stopPlayback();
       return;
     }
-    if (started.current || !status.isLoaded) return;
+    if (started.current || !playback.isLoaded || !uri) return;
     started.current = true;
-    void player.seekTo(startSec).then(() => player.play());
-  }, [playing, status.isLoaded, player, startSec]);
+    playSource(uri, startSec);
+  }, [playing, playback.isLoaded, uri, startSec]);
 
   useEffect(() => {
     if (!playing) return;
     const timer = setInterval(() => {
       if (timeRef.current >= startSec + lengthSec) {
-        player.pause();
+        pausePlayback();
         setPlaying(false);
       }
     }, 200);
     return () => clearInterval(timer);
-  }, [playing, startSec, lengthSec, player]);
+  }, [playing, startSec, lengthSec]);
 
-  const previewSeconds = status.duration || PREVIEW_SECONDS;
+  const previewSeconds = playback.duration || PREVIEW_SECONDS;
   const totalSeconds = Math.max(lengthSec, Math.floor(previewSeconds));
+  // Karaoke cursor: playback position plus the excerpt offset, mapped to the
+  // last timestamped line at or before it. Demo tones have no real song
+  // behind them, so the cursor is meaningless there and stays unlit.
+  const activeLineIndex = useMemo(() => {
+    const lines = syncedLines.current;
+    if (!lines || lines.length === 0 || source === 'demo') return -1;
+    const cursor = playback.currentTime * 1000 + lyricsOffsetMs;
+    let found = -1;
+    for (let index = 0; index < lines.length; index += 1) {
+      if (lines[index].timeMs <= cursor) found = index;
+      else break;
+    }
+    return found;
+  }, [playback.currentTime, lyricsOffsetMs, source, enrichment?.lyrics_synced]);
+
+  const syncedScroll = useRef<ScrollViewInstance>(null);
+  useEffect(() => {
+    if (activeLineIndex < 0) return;
+    syncedScroll.current?.scrollTo({
+      y: Math.max(0, activeLineIndex * 24 - 72),
+      animated: true,
+    });
+  }, [activeLineIndex]);
+
+  const nudgeOffset = (deltaMs: number) => {
+    const next = Math.max(0, lyricsOffsetMs + deltaMs);
+    setOffsetOverride(next);
+    if (track) setLyricsOffset(track.trackId, next);
+  };
   const playFrom = (seconds: number) => {
     const next = Math.max(0, Math.min(seconds, Math.max(0, previewSeconds - lengthSec)));
     setStartSec(next);
-    if (playing) {
-      void player.seekTo(next).then(() => player.play());
-    }
+    if (playing) seekPlayback(next);
   };
 
   const shuffle = () => {
@@ -288,11 +318,31 @@ export default function TrackScreen() {
               </Text>
               <Text style={{ color: t.muted, fontSize: 12, marginTop: 2, fontVariant: ['tabular-nums'] }}>
                 {uri
-                  ? `${clock(status.currentTime)} · window ${clock(startSec)} → ${clock(startSec + lengthSec)} of ${clock(previewSeconds)}`
+                  ? `${clock(playback.currentTime)} · window ${clock(startSec)} → ${clock(startSec + lengthSec)} of ${clock(previewSeconds)}`
                   : 'Resolving audio…'}
               </Text>
             </View>
 
+            <A11yPressable
+              label="Replay from the selected start"
+              onPress={() => {
+                if (!uri) return;
+                seekPlayback(startSec);
+                setPlaying(true);
+              }}
+              disabled={!uri}
+              style={{
+                height: 40,
+                width: 40,
+                borderRadius: radius.sm,
+                borderWidth: 1,
+                borderColor: t.line,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons name="refresh" size={18} color={uri ? t.muted : t.faint} />
+            </A11yPressable>
             <A11yPressable
               label="Shuffle to a random segment"
               onPress={shuffle}
@@ -311,16 +361,16 @@ export default function TrackScreen() {
             </A11yPressable>
           </View>
 
-          <View style={{ height: 3, borderRadius: 2, backgroundColor: t.line }}>
-            <View
-              style={{
-                height: 3,
-                borderRadius: 2,
-                backgroundColor: t.accent,
-                width: `${Math.min(100, (startSec / Math.max(1, previewSeconds)) * 100)}%`,
-              }}
-            />
-          </View>
+          <Waveform
+            seed={track?.trackId ?? 'unknown'}
+            progress={Math.min(1, playback.currentTime / Math.max(1, previewSeconds))}
+            height={72}
+            onSeek={(fraction) => {
+              const next = Math.round(fraction * previewSeconds);
+              setStartSec(next);
+              seekPlayback(next);
+            }}
+          />
 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
             <Text style={{ color: t.faint, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 1.2 }}>
@@ -363,52 +413,123 @@ export default function TrackScreen() {
             <>
               {enrichment?.instrumental === 1 ? (
                 <Text style={{ color: t.muted, fontSize: 13 }}>Instrumental — no lyrics.</Text>
-              ) : enrichment?.lyrics_synced && syncedLines.current?.length ? (
-                <View style={{ maxHeight: 380 }}>
-                  <ScrollView keyboardShouldPersistTaps="handled">
-                    {syncedLines.current.slice(0, 120).map((line, index) => (
-                      <A11yPressable
-                        key={index}
-                        label={`At ${formatTimestamp(line.timeMs)}: ${line.text}`}
-                        onPress={() =>
-                          videoId &&
-                          Linking.openURL(
-                            `https://www.youtube.com/watch?v=${videoId}&t=${Math.floor(line.timeMs / 1000)}s`,
-                          )
-                        }
-                        style={{ flexDirection: 'row', gap: spacing.md, paddingVertical: 3 }}
-                        disabled={!videoId}
-                      >
-                        <Text
-                          style={{
-                            color: t.accent,
-                            fontFamily: 'Menlo',
-                            fontSize: 11,
-                            lineHeight: 22,
-                            width: 34,
-                          }}
-                        >
-                          {formatTimestamp(line.timeMs)}
-                        </Text>
-                        <Text style={{ color: t.ink, fontSize: 14, lineHeight: 22, flex: 1 }}>
-                          {line.text}
-                        </Text>
-                      </A11yPressable>
-                    ))}
-                  </ScrollView>
-                </View>
-              ) : enrichment?.lyrics_plain ? (
-                <View style={{ maxHeight: 380 }}>
-                  <ScrollView keyboardShouldPersistTaps="handled">
-                    <Text style={{ color: t.ink, fontSize: 14, lineHeight: 23 }}>
-                      {enrichment.lyrics_plain}
-                    </Text>
-                  </ScrollView>
-                </View>
               ) : (
-                <Text style={{ color: t.faint, fontSize: 12 }}>
-                  {enrichment ? 'Not in LRCLIB.' : 'Looking up lyrics…'}
-                </Text>
+                <>
+                  <View style={{ flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md }}>
+                    {enrichment?.lyrics_synced ? (
+                      <Chip
+                        label="SYNCED"
+                        onPress={() => setLyricsView('synced')}
+                        selected={lyricsView === 'synced'}
+                      />
+                    ) : null}
+                    {enrichment?.lyrics_plain ? (
+                      <Chip
+                        label="FULL"
+                        onPress={() => setLyricsView('full')}
+                        selected={lyricsView === 'full'}
+                      />
+                    ) : null}
+                  </View>
+                  {lyricsView === 'synced' && enrichment?.lyrics_synced && syncedLines.current?.length ? (
+                    <View style={{ maxHeight: 300 }}>
+                      <ScrollView ref={syncedScroll} keyboardShouldPersistTaps="handled">
+                        {syncedLines.current.map((line, index) => {
+                          const active = index === activeLineIndex;
+                          return (
+                            <A11yPressable
+                              key={index}
+                              label={`At ${formatTimestamp(line.timeMs)}: ${line.text}`}
+                              onPress={() =>
+                                videoId &&
+                                Linking.openURL(
+                                  `https://www.youtube.com/watch?v=${videoId}&t=${Math.floor(line.timeMs / 1000)}s`,
+                                )
+                              }
+                              style={{
+                                flexDirection: 'row',
+                                gap: spacing.md,
+                                paddingVertical: 3,
+                                paddingHorizontal: spacing.xs,
+                                borderRadius: radius.sm,
+                                backgroundColor: active ? t.panel2 : 'transparent',
+                              }}
+                              disabled={!videoId}
+                            >
+                              <Text
+                                style={{
+                                  color: active ? t.accent : t.faint,
+                                  fontFamily: 'Menlo',
+                                  fontSize: 11,
+                                  lineHeight: 22,
+                                  width: 34,
+                                }}
+                              >
+                                {formatTimestamp(line.timeMs)}
+                              </Text>
+                              <Text
+                                style={{
+                                  color: active ? t.ink : t.muted,
+                                  fontSize: 14,
+                                  lineHeight: 22,
+                                  flex: 1,
+                                  fontWeight: active ? '700' : '400',
+                                }}
+                              >
+                                {line.text}
+                              </Text>
+                            </A11yPressable>
+                          );
+                        })}
+                      </ScrollView>
+                    </View>
+                  ) : enrichment?.lyrics_plain ? (
+                    <View style={{ maxHeight: 300 }}>
+                      <ScrollView keyboardShouldPersistTaps="handled">
+                        <Text style={{ color: t.ink, fontSize: 14, lineHeight: 23 }}>
+                          {enrichment.lyrics_plain}
+                        </Text>
+                      </ScrollView>
+                    </View>
+                  ) : (
+                    <Text style={{ color: t.faint, fontSize: 12 }}>
+                      {enrichment
+                        ? enrichment.lyrics_source === 'error'
+                          ? 'Couldn’t reach the lyrics service.'
+                          : 'Not in LRCLIB.'
+                        : 'Looking up lyrics…'}
+                    </Text>
+                  )}
+                  {lyricsView === 'synced' && enrichment?.lyrics_synced ? (
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: spacing.xs,
+                        marginTop: spacing.sm,
+                      }}
+                    >
+                      <Text style={{ color: t.faint, fontSize: 9, fontFamily: 'Menlo', letterSpacing: 1.2 }}>
+                        OFFSET
+                      </Text>
+                      <Chip label="−5s" onPress={() => nudgeOffset(-5000)} />
+                      <Chip label="−1s" onPress={() => nudgeOffset(-1000)} />
+                      <Text
+                        style={{
+                          color: t.muted,
+                          fontSize: 11,
+                          fontVariant: ['tabular-nums'],
+                          minWidth: 36,
+                          textAlign: 'center',
+                        }}
+                      >
+                        +{formatTimestamp(lyricsOffsetMs)}
+                      </Text>
+                      <Chip label="+1s" onPress={() => nudgeOffset(1000)} />
+                      <Chip label="+5s" onPress={() => nudgeOffset(5000)} />
+                    </View>
+                  ) : null}
+                </>
               )}
               {enrichment?.writers ? (
                 <Row label="WRITERS" value={enrichment.writers} />
@@ -433,7 +554,9 @@ export default function TrackScreen() {
               {enrichment?.lyrics_plain
                 ? 'Lyrics and credits ready — tap to expand'
                 : enrichment
-                  ? 'Not in LRCLIB — tap for credits'
+                  ? enrichment.lyrics_source === 'error'
+                    ? 'Lyrics unavailable — tap for credits'
+                    : 'Not in LRCLIB — tap for credits'
                   : 'Looking up lyrics and credits…'}
             </Text>
           )}
@@ -565,7 +688,15 @@ export default function TrackScreen() {
   );
 }
 
-function Chip({ label, onPress }: { label: string; onPress: () => void }) {
+function Chip({
+  label,
+  onPress,
+  selected = false,
+}: {
+  label: string;
+  onPress: () => void;
+  selected?: boolean;
+}) {
   const t = useTokens();
   return (
     <A11yPressable
@@ -576,10 +707,18 @@ function Chip({ label, onPress }: { label: string; onPress: () => void }) {
         paddingHorizontal: spacing.sm,
         borderRadius: radius.sm,
         borderWidth: 1,
-        borderColor: t.line,
+        borderColor: selected ? t.accent : t.line,
+        backgroundColor: selected ? t.accent : 'transparent',
       }}
     >
-      <Text style={{ color: t.muted, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 1 }}>
+      <Text
+        style={{
+          color: selected ? t.onAccent : t.muted,
+          fontSize: 10,
+          fontFamily: 'Menlo',
+          letterSpacing: 1,
+        }}
+      >
         {label}
       </Text>
     </A11yPressable>

@@ -21,7 +21,7 @@ export interface FetchSavedTracksOptions {
   sleep?: (ms: number) => Promise<void>;
 }
 
-interface RawPaging {
+export interface RawPaging {
   items: unknown[];
   next: string | null;
 }
@@ -67,11 +67,11 @@ export function computeStaleTrackIds(
   return knownSpotifyIds.filter((id) => !fetched.has(id));
 }
 
-async function fetchJsonWith429Backoff(
+export async function fetchJsonWith429Backoff(
   fetchImpl: FetchImpl,
   url: string,
   accessToken: string,
-  sleep: (ms: number) => Promise<void>,
+  sleep: (ms: number) => Promise<void> = defaultSleep,
 ): Promise<RawPaging> {
   for (let attempt = 0; attempt <= MAX_429_RETRIES; attempt += 1) {
     const res = await fetchImpl(url, {
@@ -92,7 +92,7 @@ async function fetchJsonWith429Backoff(
   throw new SpotifyApiError(`GET ${url} → 429 after ${MAX_429_RETRIES} retries`, 429);
 }
 
-function normalizeSavedTrack(item: unknown): SavedTrack | null {
+export function normalizeSavedTrack(item: unknown): SavedTrack | null {
   const wrapped = item as { added_at?: unknown; track?: Record<string, unknown> } | null;
   const track = wrapped?.track;
   if (!track || typeof track.id !== 'string') return null;

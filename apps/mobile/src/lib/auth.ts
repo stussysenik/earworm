@@ -1,6 +1,8 @@
 import * as SecureStore from 'expo-secure-store';
 import {
   computeStaleTrackIds,
+  fetchPlaylists,
+  fetchPlaylistTracks,
   fetchProfile,
   fetchSavedTracks,
   refreshAccessToken,
@@ -8,11 +10,15 @@ import {
   type TokenResponse,
 } from '@earworm/spotify';
 import {
+  ensureCards,
+  getSegmentStrategy,
   getSetting,
   knownSpotifyTrackIds,
   markSpotifyTracksUnavailable,
+  replacePlaylistTracks,
   resetAll,
   setSetting,
+  upsertPlaylists,
   upsertTracks,
 } from './db';
 
@@ -121,4 +127,38 @@ export async function syncLibrary(
     computeStaleTrackIds(knownSpotifyTrackIds(), fetchedIds),
   );
   return { imported, stale };
+}
+
+// Playlists are a deck source, not a second library: the ids are mirrored so
+// the queue can filter locally, the tracks enter the library so cards and
+// previews resolve, and library staleness never flags them.
+export async function syncPlaylists(
+  clientId: string,
+): Promise<{ playlists: number; tracks: number }> {
+  const accessToken = await getValidAccessToken(clientId);
+  if (!accessToken) throw new Error('Not connected');
+  const playlists = await fetchPlaylists(fetch, accessToken);
+  upsertPlaylists(
+    playlists.map((playlist) => ({
+      id: playlist.id,
+      name: playlist.name,
+      ownerName: playlist.ownerName,
+      trackCount: playlist.trackCount,
+    })),
+  );
+  let tracks = 0;
+  for (const playlist of playlists) {
+    const items = await fetchPlaylistTracks(fetch, accessToken, playlist.id);
+    if (items.length > 0) {
+      // One card scan for the whole sync, not one per playlist.
+      upsertTracks(items, 'spotify', { schedule: false });
+      replacePlaylistTracks(playlist.id, items.map((item) => item.trackId));
+      tracks += items.length;
+    } else {
+      replacePlaylistTracks(playlist.id, []);
+    }
+  }
+  ensureCards(getSegmentStrategy());
+  setSetting('lastSyncAt', new Date().toISOString());
+  return { playlists: playlists.length, tracks };
 }

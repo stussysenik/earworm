@@ -5,6 +5,8 @@ import {
   deleteDeckRow,
   getSetting,
   listDeckRows,
+  listPlaylistTrackIds,
+  listPlaylists,
   listTrackFacets,
   matchesDeckFilter,
   setSetting,
@@ -15,6 +17,14 @@ import { releaseYear } from './format';
 import { trackMatchesGenre } from './genres';
 
 export const DECK_ACTIVE_KEY = 'activeDeckId';
+
+// A playlist deck is a Spotify playlist mirrored into a deck — the id is a
+// reference, not a stored row, so it follows Spotify on the next playlist sync.
+export const PLAYLIST_DECK_PREFIX = 'playlist:';
+
+export function playlistDeckId(playlistId: string): string {
+  return `${PLAYLIST_DECK_PREFIX}${playlistId}`;
+}
 
 export type DeckDefaultMode = 'id' | 'lyrics';
 
@@ -80,29 +90,67 @@ export function getActiveDeckId(): string | null {
 export function getActiveDeck(): Deck | null {
   const id = getActiveDeckId();
   if (!id) return null;
+  if (id.startsWith(PLAYLIST_DECK_PREFIX)) {
+    const playlistId = id.slice(PLAYLIST_DECK_PREFIX.length);
+    const playlist = listPlaylists().find((row) => row.id === playlistId);
+    if (!playlist) return null;
+    return {
+      id,
+      name: playlist.name,
+      filter: { playlistId },
+      orderMode: 'due',
+      defaultMode: 'id',
+      createdAt: playlist.synced_at ?? '',
+    };
+  }
   return listDecks().find((deck) => deck.id === id) ?? null;
 }
 
 // Selecting a deck also applies its order and prompt mode — a deck is an
-// entire preset, not just a filter.
+// entire preset, not just a filter. Playlist decks carry no preset; they keep
+// the user's current order and mode.
 export function setActiveDeck(id: string | null): void {
   setSetting(DECK_ACTIVE_KEY, id ?? '');
-  const deck = id ? listDecks().find((entry) => entry.id === id) : null;
+  if (!id || id.startsWith(PLAYLIST_DECK_PREFIX)) return;
+  const deck = listDecks().find((entry) => entry.id === id);
   if (deck) {
     setSetting('review.order', deck.orderMode);
     setSetting('review.mode', deck.defaultMode);
   }
 }
 
+export interface PlaylistDeck extends Deck {
+  trackCount: number;
+  ownerName: string;
+}
+
+export function listPlaylistDecks(): PlaylistDeck[] {
+  return listPlaylists().map((playlist) => ({
+    id: playlistDeckId(playlist.id),
+    name: playlist.name,
+    filter: { playlistId: playlist.id },
+    orderMode: 'due',
+    defaultMode: 'id',
+    createdAt: playlist.synced_at ?? '',
+    trackCount: playlist.track_count,
+    ownerName: playlist.owner_name,
+  }));
+}
+
 export function countDeckMatches(filter: DeckFilter): number {
   const genre = filter.genre;
   const genreMatch = (ids: string[]) => trackMatchesGenre(ids, genre ?? '');
+  const playlistIds = filter.playlistId ? new Set(listPlaylistTrackIds(filter.playlistId)) : null;
+  const playlistMatch = playlistIds ? (id: string) => playlistIds.has(id) : undefined;
   return listTrackFacets().filter((row) =>
-    matchesDeckFilter(row, filter, genre ? genreMatch : undefined),
+    matchesDeckFilter(row, filter, genre ? genreMatch : undefined, playlistMatch),
   ).length;
 }
 
-export function describeDeck(filter: DeckFilter): string {
+export function describeDeck(filter: DeckFilter, playlistName?: string | null): string {
+  if (filter.playlistId) {
+    return playlistName ? `playlist: ${playlistName}` : 'spotify playlist';
+  }
   const parts: string[] = [];
   if (filter.decade !== undefined) parts.push(`${filter.decade}s`);
   if (filter.releaseFrom !== undefined || filter.releaseTo !== undefined) {

@@ -4,6 +4,39 @@ Owner asks (2026-11-16, newest first). Horizon: long-term build, done in
 verified slices. Anything marked (needs phone) is blocked until the phone is
 back on the Mac's Wi-Fi — it is currently `unavailable`.
 
+## Slice 5b — Device fixes, playlist decks, README (2026-11-16)
+- [x] Preview scoring rewritten in `lib/deezer.ts`: title-token overlap + artist
+      gate; same-artist-wrong-song ("Vampire Hour" for "CAP") now rejects to
+      demo tone instead of teaching wrong audio
+- [x] Lyrics robustness: `ensureEnrichment` contains per-source failures —
+      LRCLIB throws no longer hang the panel on "Looking up lyrics…";
+      explicit `lyrics_source = 'error'` state labeled as such
+- [x] Karaoke sync: synced lyrics panel highlights the active line against
+      playback + per-track excerpt OFFSET (`enrichment.offset_ms`, guarded
+      ALTER; −5/−1/+1/+5 controls, persisted per song) — the 30s Deezer
+      excerpt starts at an unknown offset; calibration is the honest bridge
+- [x] Shared player: one `createAudioPlayer` for the app (`lib/player.ts`) —
+      review/track screens can never sound at once; play control inert until
+      the source resolves (no silent no-op taps)
+- [x] Replay + waveform scrub: review and track screens have refresh chips
+      and a draggable Waveform (`onSeek`) for precision seeking inside the
+      snippet window
+- [x] UP NEXT hidden in blind mode (`review.mode === 'id'`) on Today —
+      active-recall no longer leaks the next answer
+- [x] Spotify playlists as decks: `playlist-read-private` scope;
+      `fetchPlaylists`/`fetchPlaylistTracks` + `playlists`/`playlist_tracks`
+      tables; decks screen lists SPOTIFY PLAYLISTS (tap starts the playlist
+      as a deck); Settings → Sync playlists; library staleness never flags
+      playlist-only tracks
+- [x] `README.md` — dev-loop commands (Metro, `expo run:ios --device senik`,
+      typecheck/test) written for the owner to run it
+- [ ] Owner phone actions: reconnect Spotify (new playlist-read-private scope),
+      Settings → Sync playlists, then verify review/audio/lyrics on device
+- [ ] Device pass: preview honesty, karaoke feel, waveform scrub, playlist
+      deck start, replay, UP NEXT hidden
+- [ ] Maestro suite (full-app flow in `.maestro/`) still pending — needs a
+      device maestro can see; `.maestro/smoke.yaml` is a connectivity stub
+
 ## Slice 1 — Release metadata sync (schema v3) — code shipped 2026-11-16
 - [x] `packages/spotify/src/library.ts`: maps release_date, precision, album_type,
       track_number, disc_number, artist_ids (15/15 tests follow the fixture)

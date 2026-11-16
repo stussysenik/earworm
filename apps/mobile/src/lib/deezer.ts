@@ -57,13 +57,22 @@ export async function findPreviewUrl(
   const target = durationMs / 1000;
   const scored = candidates.map((item) => ({
     item,
-    score: scoreCandidate(item.artist?.name ?? '', item.duration ?? 0, primaryArtist, target),
+    score: scoreCandidate(
+      item.title ?? '',
+      item.artist?.name ?? '',
+      item.duration ?? 0,
+      title,
+      primaryArtist,
+      target,
+    ),
   }));
   scored.sort((a, b) => b.score - a.score);
   const best = scored[0];
-  // An artist mismatch is a wrong song, not a weak match — better to fall back
-  // to the YouTube path than to teach the wrong audio.
-  if (best.score < 5) return null;
+  // Both gates are hard: wrong artist or a title that does not overlap means a
+  // different recording, and the demo tone is honest where the audio is not.
+  const passesArtist = artistMatches(best.item.artist?.name ?? '', primaryArtist);
+  const passesTitle = titleOverlap(best.item.title ?? '', title) >= 0.5;
+  if (!passesArtist || !passesTitle) return null;
 
   return {
     previewUrl: best.item.preview,
@@ -74,21 +83,60 @@ export async function findPreviewUrl(
   };
 }
 
+function titleTokens(title: string): Set<string> {
+  const stop = new Set(['with', 'feat', 'featuring', 'ft', 'the', 'and']);
+  return new Set(
+    title
+      .toLowerCase()
+      // Drop "(feat. …)" and "[…]" suffixes and featured-artist clauses.
+      .replace(/\s*[([].*$/, ' ')
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter((token) => token.length > 0 && !stop.has(token)),
+  );
+}
+
+// Fraction of the larger title's tokens the two songs share. 0.5 means most of
+// what one song is called, the other is also called — "Vampire Hour" scores 0.
+function titleOverlap(candidateTitle: string, wantedTitle: string): number {
+  const a = titleTokens(candidateTitle);
+  const b = titleTokens(wantedTitle);
+  if (a.size === 0 || b.size === 0) return 0;
+  let shared = 0;
+  for (const token of a) if (b.has(token)) shared += 1;
+  return shared / Math.max(a.size, b.size);
+}
+
+function artistMatches(candidateArtist: string, wantedArtist: string): boolean {
+  const a = normalize(candidateArtist);
+  const b = normalize(wantedArtist);
+  return a.length > 0 && b.length > 0 && (a === b || b.includes(a) || a.includes(b));
+}
+
+// A preview is kept only when the artist is the same recording's artist and the
+// titles share real tokens. Same artist + wrong song ("Vampire Hour" vs "CAP")
+// is a rejection, not a weak hit — a demo tone beats wrong audio.
 function scoreCandidate(
+  candidateTitle: string,
   candidateArtist: string,
   candidateDuration: number,
+  wantedTitle: string,
   wantedArtist: string,
   wantedDuration: number,
 ): number {
   let score = 0;
-  const a = normalize(candidateArtist);
-  const b = normalize(wantedArtist);
-  if (a && b && (a === b || b.includes(a) || a.includes(b))) score += 5;
+  if (artistMatches(candidateArtist, wantedArtist)) score += 4;
+
+  const overlap = titleOverlap(candidateTitle, wantedTitle);
+  if (overlap >= 0.99) score += 6;
+  else if (overlap >= 0.6) score += 3;
+  else if (overlap >= 0.3) score += 1;
+
   if (wantedDuration > 0 && candidateDuration > 0) {
     const diff = Math.abs(candidateDuration - wantedDuration);
-    if (diff <= 5) score += 3;
-    else if (diff <= 15) score += 2;
-    else if (diff <= 30) score += 1;
+    if (diff <= 5) score += 2;
+    else if (diff <= 15) score += 1;
+    else if (diff > 30) score -= 2;
   }
   return score;
 }
