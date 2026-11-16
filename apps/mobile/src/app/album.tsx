@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { spacing, target } from '@earworm/ui';
 import { A11yPressable } from '@/components/A11yPressable';
 import { TrackArtwork } from '@/components/TrackArtwork';
@@ -12,6 +13,7 @@ import { useTokens } from '@/theme';
 
 export default function AlbumScreen() {
   const t = useTokens();
+  const insets = useSafeAreaInsets();
   const { album } = useLocalSearchParams<{ album: string }>();
   const [rows, setRows] = useState<LibraryTrack[]>([]);
 
@@ -29,7 +31,7 @@ export default function AlbumScreen() {
       <View
         style={{
           paddingHorizontal: spacing.lg,
-          paddingTop: 56,
+          paddingTop: insets.top + spacing.md,
           paddingBottom: spacing.md,
           flexDirection: 'row',
           alignItems: 'center',
@@ -43,7 +45,7 @@ export default function AlbumScreen() {
         >
           <Ionicons name="chevron-back" size={24} color={t.muted} />
         </A11yPressable>
-        <Text style={{ color: t.faint, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 1.6 }}>
+        <Text style={{ color: t.faint, fontSize: 10, letterSpacing: 1.6 }}>
           ALBUM
         </Text>
       </View>

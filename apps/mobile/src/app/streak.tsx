@@ -60,16 +60,14 @@ export default function StreakScreen() {
       <View
         style={{
           marginTop: spacing.lg,
-          backgroundColor: t.panel,
-          borderRadius: radius.lg,
-          padding: spacing.lg,
-          borderWidth: 1,
-          borderColor: t.line,
+          paddingTop: spacing.base,
+          borderTopWidth: 1,
+          borderTopColor: t.line,
         }}
       >
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
           <Text style={{ color: t.ink, fontWeight: '800', fontSize: 16 }}>{monthTitle}</Text>
-          <Text style={{ color: t.faint, fontFamily: 'Menlo', fontSize: 10, letterSpacing: 1.2 }}>
+          <Text style={{ color: t.faint, fontSize: 10, letterSpacing: 1.2 }}>
             {goal} CARDS / DAY
           </Text>
         </View>
@@ -82,8 +80,7 @@ export default function StreakScreen() {
                 flex: 1,
                 textAlign: 'center',
                 color: t.faint,
-                fontFamily: 'Menlo',
-                fontSize: 11,
+                                fontSize: 11,
               }}
             >
               {day}
@@ -198,7 +195,7 @@ function StatBlock({ label, value }: { label: string; value: string }) {
   const t = useTokens();
   return (
     <View style={{ flex: 1 }}>
-      <Text style={{ color: t.faint, fontFamily: 'Menlo', fontSize: 10, letterSpacing: 1.6 }}>
+      <Text style={{ color: t.faint, fontSize: 10, letterSpacing: 1.6 }}>
         {label}
       </Text>
       <Text style={{ color: t.ink, fontWeight: '800', fontSize: 34, letterSpacing: -1 }}>
@@ -237,7 +234,7 @@ function Milestones({ best }: { best: number }) {
             >
               {mark}
             </Text>
-            <Text style={{ color: t.faint, fontSize: 9, letterSpacing: 1.5, fontFamily: 'Menlo' }}>
+            <Text style={{ color: t.faint, fontSize: 9, letterSpacing: 1.5 }}>
               DAYS
             </Text>
           </View>

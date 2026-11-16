@@ -3,9 +3,10 @@ import { Linking, ScrollView, Text, TextInput, View, type ScrollViewInstance } f
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { listSimilarTracks } from '@/lib/db';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { pausePlayback, playSource, resumePlayback, seekPlayback, stopPlayback, usePlayback } from '@/lib/player';
 import { Waveform } from '@/components/Waveform';
-import { spacing, radius, target } from '@earworm/ui';
+import { spacing, radius, target, typeScale } from '@earworm/ui';
 import { A11yPressable } from '@/components/A11yPressable';
 import { TrackArtwork } from '@/components/TrackArtwork';
 import { getTrack, nextReviewFor, type LibraryTrack } from '@/lib/library';
@@ -21,6 +22,7 @@ const LENGTHS = [10, 15, 20, 30];
 
 export default function TrackScreen() {
   const t = useTokens();
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   // Siblings by same album, then same artist, then same decade — pure SQL.
   const [similar] = useState(() => (id ? listSimilarTracks(id, 8) : []));
@@ -228,7 +230,7 @@ export default function TrackScreen() {
       <View
         style={{
           paddingHorizontal: spacing.lg,
-          paddingTop: 56,
+          paddingTop: insets.top + spacing.md,
           paddingBottom: spacing.md,
           flexDirection: 'row',
           alignItems: 'center',
@@ -242,7 +244,7 @@ export default function TrackScreen() {
         >
           <Ionicons name="chevron-back" size={24} color={t.muted} />
         </A11yPressable>
-        <Text style={{ color: t.faint, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 1.6 }}>
+        <Text style={{ color: t.faint, fontSize: typeScale.caption, letterSpacing: 1.6 }}>
           TRACK · VIEW
         </Text>
       </View>
@@ -274,7 +276,7 @@ export default function TrackScreen() {
                   }
                 >
                   <Text
-                    style={{ color: t.accent, fontSize: 11, fontWeight: '700', letterSpacing: 1 }}
+                    style={{ color: t.accent, fontSize: typeScale.caption, fontWeight: '700', letterSpacing: 1 }}
                   >
                     ARTIST →
                   </Text>
@@ -287,7 +289,7 @@ export default function TrackScreen() {
                     }
                   >
                     <Text
-                      style={{ color: t.accent, fontSize: 11, fontWeight: '700', letterSpacing: 1 }}
+                      style={{ color: t.accent, fontSize: typeScale.caption, fontWeight: '700', letterSpacing: 1 }}
                     >
                       ALBUM →
                     </Text>
@@ -312,11 +314,9 @@ export default function TrackScreen() {
         <View
           style={{
             marginTop: spacing.lg,
-            borderRadius: radius.md,
-            borderWidth: 1,
-            borderColor: t.line,
-            backgroundColor: t.panel,
-            padding: spacing.base,
+            paddingTop: spacing.base,
+            borderTopWidth: 1,
+            borderTopColor: t.line,
             gap: spacing.md,
           }}
         >
@@ -356,7 +356,7 @@ export default function TrackScreen() {
                       ? 'Real audio unavailable'
                       : 'Audio'}
               </Text>
-              <Text style={{ color: t.muted, fontSize: 12, marginTop: 2, fontVariant: ['tabular-nums'] }}>
+              <Text style={{ color: t.muted, fontSize: typeScale.caption, marginTop: 2, fontVariant: ['tabular-nums'] }}>
                 {uri
                   ? `${clock(playback.currentTime)} · window ${clock(startSec)} → ${clock(startSec + lengthSec)} of ${clock(previewSeconds)}`
                   : source === 'unavailable'
@@ -371,13 +371,13 @@ export default function TrackScreen() {
                   }}
                   style={{ marginTop: spacing.xs }}
                 >
-                  <Text style={{ color: t.accent, fontSize: 10, letterSpacing: 1.2 }}>
+                  <Text style={{ color: t.accent, fontSize: typeScale.caption, letterSpacing: 1.2 }}>
                     OPEN IN SPOTIFY →
                   </Text>
                 </A11yPressable>
               ) : null}
               {previewFailed ? (
-                <Text style={{ color: t.again, fontSize: 10, marginTop: 2 }}>
+                <Text style={{ color: t.again, fontSize: typeScale.caption, marginTop: 2 }}>
                   {source === 'demo'
                     ? 'Preview failed — the generated tone is standing in.'
                     : 'Preview failed — no audio for this song.'}
@@ -435,7 +435,7 @@ export default function TrackScreen() {
           />
 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-            <Text style={{ color: t.faint, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 1.2 }}>
+            <Text style={{ color: t.faint, fontSize: typeScale.caption, letterSpacing: 1.2 }}>
               START
             </Text>
             <Chip label="−5s" onPress={() => playFrom(startSec - 5)} />
@@ -448,11 +448,9 @@ export default function TrackScreen() {
         <View
           style={{
             marginTop: spacing.lg,
-            borderRadius: radius.md,
-            borderWidth: 1,
-            borderColor: t.line,
-            backgroundColor: t.panel,
-            padding: spacing.base,
+            paddingTop: spacing.base,
+            borderTopWidth: 1,
+            borderTopColor: t.line,
             gap: spacing.md,
           }}
         >
@@ -461,7 +459,7 @@ export default function TrackScreen() {
             onPress={() => setLyricsOpen((value) => !value)}
             style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
           >
-            <Text style={{ color: t.faint, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 1.4 }}>
+            <Text style={{ color: t.faint, fontSize: typeScale.caption, letterSpacing: 1.4 }}>
               LYRICS + CREDITS
             </Text>
             <Ionicons
@@ -521,8 +519,7 @@ export default function TrackScreen() {
                               <Text
                                 style={{
                                   color: active ? t.accent : t.faint,
-                                  fontFamily: 'Menlo',
-                                  fontSize: 11,
+                                                                    fontSize: typeScale.caption,
                                   lineHeight: 22,
                                   width: 34,
                                 }}
@@ -572,7 +569,7 @@ export default function TrackScreen() {
                           marginTop: spacing.sm,
                         }}
                       >
-                        <Text style={{ color: t.faint, fontSize: 9, fontFamily: 'Menlo', letterSpacing: 1.2 }}>
+                        <Text style={{ color: t.faint, fontSize: typeScale.caption, letterSpacing: 1.2 }}>
                           OFFSET
                         </Text>
                         <Chip label="−5s" onPress={() => nudgeOffset(-5000)} />
@@ -580,7 +577,7 @@ export default function TrackScreen() {
                         <Text
                           style={{
                             color: t.muted,
-                            fontSize: 11,
+                            fontSize: typeScale.caption,
                             fontVariant: ['tabular-nums'],
                             minWidth: 36,
                             textAlign: 'center',
@@ -591,7 +588,7 @@ export default function TrackScreen() {
                         <Chip label="+1s" onPress={() => nudgeOffset(1000)} />
                         <Chip label="+5s" onPress={() => nudgeOffset(5000)} />
                       </View>
-                      <Text style={{ color: t.faint, fontSize: 10, lineHeight: 15 }}>
+                      <Text style={{ color: t.faint, fontSize: typeScale.caption, lineHeight: 15 }}>
                         Offset is the song position at preview 0:00. Nudge until the lit line
                         lands on the vocal — it is saved per song and used by lyric prompts.
                       </Text>
@@ -611,7 +608,7 @@ export default function TrackScreen() {
                   onPress={() => Linking.openURL(`https://genius.com/songs/${enrichment.genius_id}`)}
                   style={{ height: target, alignItems: 'center', justifyContent: 'center' }}
                 >
-                  <Text style={{ color: t.accent, fontWeight: '700', fontSize: 11, letterSpacing: 1.2 }}>
+                  <Text style={{ color: t.accent, fontWeight: '700', fontSize: typeScale.caption, letterSpacing: 1.2 }}>
                     OPEN ON GENIUS →
                   </Text>
                 </A11yPressable>
@@ -643,17 +640,17 @@ export default function TrackScreen() {
               justifyContent: 'center',
             }}
           >
-            <Text style={{ color: t.muted, fontSize: 11, fontWeight: '700', letterSpacing: 1.2 }}>
+            <Text style={{ color: t.muted, fontSize: typeScale.caption, fontWeight: '700', letterSpacing: 1.2 }}>
               {videoId ? 'OPEN PINNED VIDEO →' : 'SEARCH ON YOUTUBE →'}
             </Text>
           </A11yPressable>
-          <Text style={{ color: t.faint, fontSize: 11, marginTop: 6 }}>
+          <Text style={{ color: t.faint, fontSize: typeScale.caption, marginTop: 6 }}>
             YouTube embeds are refused inside apps since late 2026 (error 152-4). The app hands the song to YouTube instead — audio plays in-app from the Deezer preview.
           </Text>
         </View>
 
         <View style={{ marginTop: spacing.lg }}>
-          <Text style={{ color: t.faint, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 1.4 }}>
+          <Text style={{ color: t.faint, fontSize: typeScale.caption, letterSpacing: 1.4 }}>
             WRONG VIDEO?
           </Text>
           <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm }}>
@@ -697,7 +694,7 @@ export default function TrackScreen() {
                 style={{
                   color: link.trim() ? t.onAccent : t.faint,
                   fontWeight: '700',
-                  fontSize: 12,
+                  fontSize: typeScale.caption,
                   letterSpacing: 0.8,
                 }}
               >
@@ -705,14 +702,14 @@ export default function TrackScreen() {
               </Text>
             </A11yPressable>
           </View>
-          <Text style={{ color: linkError ? t.again : t.faint, fontSize: 11, marginTop: 6 }}>
+          <Text style={{ color: linkError ? t.again : t.faint, fontSize: typeScale.caption, marginTop: 6 }}>
             {linkError ?? 'The pinned link is what OPEN PINNED VIDEO opens. The preview still comes from Deezer.'}
           </Text>
         </View>
 
         {similar.length > 0 ? (
           <View style={{ marginTop: spacing.lg }}>
-            <Text style={{ color: t.faint, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 2 }}>
+            <Text style={{ color: t.faint, fontSize: typeScale.caption, letterSpacing: 2 }}>
               SIMILAR · ALBUM / ARTIST / DECADE
             </Text>
             <ScrollView
@@ -730,13 +727,13 @@ export default function TrackScreen() {
                   <TrackArtwork title={row.title} artworkUrl={row.artwork_url} size={112} />
                   <Text
                     numberOfLines={2}
-                    style={{ color: t.ink, fontSize: 11, lineHeight: 15, marginTop: 6, alignSelf: 'stretch' }}
+                    style={{ color: t.ink, fontSize: typeScale.caption, lineHeight: 15, marginTop: 6, alignSelf: 'stretch' }}
                   >
                     {row.title}
                   </Text>
                   <Text
                     numberOfLines={1}
-                    style={{ color: t.muted, fontSize: 9, marginTop: 1, alignSelf: 'stretch' }}
+                    style={{ color: t.muted, fontSize: typeScale.caption, marginTop: 1, alignSelf: 'stretch' }}
                   >
                     {row.artist}
                   </Text>
@@ -747,7 +744,7 @@ export default function TrackScreen() {
         ) : null}
 
         {track?.unavailable ? (
-          <Text style={{ color: t.again, fontSize: 12, marginTop: spacing.md }}>
+          <Text style={{ color: t.again, fontSize: typeScale.caption, marginTop: spacing.md }}>
             This track is no longer in the Spotify library — kept here so review history stays intact.
           </Text>
         ) : null}
@@ -782,9 +779,8 @@ function Chip({
       <Text
         style={{
           color: selected ? t.onAccent : t.muted,
-          fontSize: 10,
-          fontFamily: 'Menlo',
-          letterSpacing: 1,
+          fontSize: typeScale.caption,
+                    letterSpacing: 1,
         }}
       >
         {label}
@@ -806,10 +802,10 @@ function Row({ label, value }: { label: string; value: string }) {
         borderTopColor: t.line,
       }}
     >
-      <Text style={{ color: t.faint, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 1.4 }}>
+      <Text style={{ color: t.faint, fontSize: typeScale.caption, letterSpacing: 1.4 }}>
         {label}
       </Text>
-      <Text style={{ color: t.ink, fontSize: 13, fontFamily: 'Menlo' }}>{value}</Text>
+      <Text style={{ color: t.ink, fontSize: 13 }}>{value}</Text>
     </View>
   );
 }

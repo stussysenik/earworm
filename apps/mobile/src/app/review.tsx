@@ -11,7 +11,8 @@ import {
   usePlayback,
 } from '@/lib/player';
 import { Ionicons } from '@expo/vector-icons';
-import { spacing, radius, target } from '@earworm/ui';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { spacing, radius, target, typeScale } from '@earworm/ui';
 import {
   deletePreview,
   flagAudioMatch,
@@ -44,7 +45,7 @@ import {
 } from '@/lib/session';
 import { useTokens } from '@/theme';
 import { formatDate, formatDuration, releaseYear } from '@/lib/format';
-import type { OrderMode } from '@earworm/core';
+import { promptRung, type OrderMode } from '@earworm/core';
 
 type Phase = 'listen' | 'revealed';
 
@@ -55,6 +56,12 @@ interface SessionConfig {
   snippet: number;
   lines: number;
 }
+
+const RUNGS = [
+  { key: 'synced', label: 'synced', why: 'timed line at audio time' },
+  { key: 'plain', label: 'plain', why: 'static line, no clock' },
+  { key: 'song', label: 'song id', why: 'silence, the fallback' },
+] as const;
 
 const GRADES: Array<{ grade: Grade; label: string }> = [
   { grade: 'again', label: 'AGAIN' },
@@ -77,6 +84,7 @@ function readConfig(): SessionConfig {
 
 export default function ReviewScreen() {
   const t = useTokens();
+  const insets = useSafeAreaInsets();
   const [config] = useState<SessionConfig>(readConfig);
   const [queue] = useState<DueRow[]>(() => buildSessionQueue(config.order));
 
@@ -352,6 +360,11 @@ export default function ReviewScreen() {
   const remaining = Math.max(0, Math.ceil(config.snippet - elapsedMs / 1000));
   const windowEnd = snippetOffsetSec + config.snippet;
   const synced = Boolean(syncedPrompt) && !previewFailed;
+  const rung = promptRung({
+    mode: config.mode,
+    syncedReady: synced,
+    plainAvailable: Boolean(enrichment?.lyrics_plain),
+  });
 
   const togglePlay = () => {
     if (playing) {
@@ -373,7 +386,7 @@ export default function ReviewScreen() {
       <View
         style={{
           paddingHorizontal: spacing.lg,
-          paddingTop: 56,
+          paddingTop: insets.top + spacing.md,
           flexDirection: 'row',
           justifyContent: 'space-between',
           alignItems: 'center',
@@ -392,8 +405,7 @@ export default function ReviewScreen() {
         <Text
           style={{
             color: t.faint,
-            fontFamily: 'Menlo',
-            fontSize: 11,
+                        fontSize: typeScale.caption,
             letterSpacing: 1.6,
           }}
         >
@@ -427,25 +439,16 @@ export default function ReviewScreen() {
           }}
           style={{ height: target, minWidth: target, justifyContent: 'center' }}
         >
-          <Text style={{ color: t.faint, fontSize: 11, textDecorationLine: 'underline' }}>
+          <Text style={{ color: t.faint, fontSize: typeScale.caption, textDecorationLine: 'underline' }}>
             wrong song?
           </Text>
         </A11yPressable>
       </View>
 
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 6,
-          paddingHorizontal: spacing.lg,
-          paddingTop: spacing.sm,
-        }}
-      >
-        <Ionicons name="lock-closed" size={10} color={t.faint} />
+      <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.sm }}>
         <Text
           numberOfLines={1}
-          style={{ color: t.faint, fontSize: 9, fontFamily: 'Menlo', letterSpacing: 1.2 }}
+          style={{ color: t.faint, fontSize: typeScale.caption, letterSpacing: 0.3, lineHeight: 18, textAlign: 'center' }}
         >
           {sessionFacts(config.deck, config.mode, config.order, config.snippet, config.lines)}
         </Text>
@@ -458,13 +461,45 @@ export default function ReviewScreen() {
               <Text
                 style={{
                   color: t.faint,
-                  fontSize: 9,
-                  fontFamily: 'Menlo',
-                  letterSpacing: 2.4,
+                  fontSize: typeScale.caption,
+                                    letterSpacing: 2.4,
                 }}
               >
                 {synced ? 'BAR IN SYNC · AUDIO' : 'NAME THE SONG FROM THE BAR'}
               </Text>
+              <View style={{ width: '100%', marginTop: spacing.md }}>
+                {RUNGS.map((item, rungIndex) => (
+                  <View
+                    key={item.key}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      minHeight: 44,
+                      borderTopWidth: 1,
+                      borderTopColor: t.line,
+                      borderLeftWidth: rung === item.key ? 2 : 0,
+                      borderLeftColor: t.accent,
+                      paddingLeft: rung === item.key ? 8 : 0,
+                      opacity: rung === item.key ? 1 : 0.5,
+                    }}
+                  >
+                    <Text style={{ width: 20, color: t.faint, fontSize: 11 }}>{rungIndex + 1}</Text>
+                    <Text
+                      style={{
+                        flex: 1,
+                        color: rung === item.key ? t.ink : t.muted,
+                        fontSize: 13,
+                        fontWeight: rung === item.key ? '500' : '400',
+                      }}
+                    >
+                      {item.label}
+                    </Text>
+                    <Text style={{ color: t.faint, fontSize: typeScale.caption, maxWidth: 130, textAlign: 'right' }}>
+                      {item.why}
+                    </Text>
+                  </View>
+                ))}
+              </View>
               <View style={{ marginTop: spacing.md, gap: 2 }}>
                 {promptLines.map((line, index) => (
                   <Text
@@ -485,8 +520,7 @@ export default function ReviewScreen() {
                 style={{
                   color: t.faint,
                   fontSize: 8,
-                  fontFamily: 'Menlo',
-                  letterSpacing: 2,
+                                    letterSpacing: 2,
                   marginTop: spacing.md,
                 }}
               >
@@ -494,7 +528,7 @@ export default function ReviewScreen() {
               </Text>
               {synced ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: spacing.sm }}>
-                  <Text style={{ color: t.faint, fontSize: 8, fontFamily: 'Menlo', letterSpacing: 1.2 }}>
+                  <Text style={{ color: t.faint, fontSize: 8, letterSpacing: 1.2 }}>
                     SYNC
                   </Text>
                   <Chip label="−5s" onPress={() => nudgeOffset(-5000)} />
@@ -502,9 +536,8 @@ export default function ReviewScreen() {
                   <Text
                     style={{
                       color: t.muted,
-                      fontSize: 10,
-                      fontFamily: 'Menlo',
-                      minWidth: 38,
+                      fontSize: typeScale.caption,
+                                            minWidth: 38,
                       textAlign: 'center',
                     }}
                   >
@@ -534,7 +567,7 @@ export default function ReviewScreen() {
             {phase === 'listen' ? 'Unknown track' : current.title}
           </Text>
           {phase === 'listen' && config.mode === 'lyrics' && promptLines.length === 0 ? (
-            <Text style={{ color: t.faint, fontSize: 9, fontFamily: 'Menlo', letterSpacing: 1.6, marginTop: 6 }}>
+            <Text style={{ color: t.faint, fontSize: typeScale.caption, letterSpacing: 1.6, marginTop: 6 }}>
               {lyricStatus === 'loading'
                 ? 'SYNCED LYRICS · LOADING'
                 : 'SYNCED LYRICS UNAVAILABLE · SONG ID'}
@@ -556,9 +589,8 @@ export default function ReviewScreen() {
               <Text
                 style={{
                   color: readOpen ? t.accent : t.faint,
-                  fontSize: 9,
-                  fontFamily: 'Menlo',
-                  letterSpacing: 1.4,
+                  fontSize: typeScale.caption,
+                                    letterSpacing: 1.4,
                 }}
               >
                 {readOpen ? 'HIDE LYRICS' : 'READ LYRICS'}
@@ -568,7 +600,7 @@ export default function ReviewScreen() {
           {phase === 'listen' && readOpen ? (
             <View style={{ maxHeight: 146, width: '100%', marginTop: spacing.md }}>
               <ScrollView keyboardShouldPersistTaps="handled">
-                <Text style={{ color: t.muted, fontSize: 12, lineHeight: 18 }}>
+                <Text style={{ color: t.muted, fontSize: typeScale.caption, lineHeight: 19 }}>
                   {enrichment?.lyrics_plain
                     ? enrichment.lyrics_plain
                     : lyricStatus === 'loading'
@@ -587,7 +619,7 @@ export default function ReviewScreen() {
                 <>
                   <Text style={{ color: t.faint, fontSize: 13, marginTop: 2 }}>{current.album}</Text>
                   <Text
-                    style={{ color: t.faint, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 1.4, marginTop: 6 }}
+                    style={{ color: t.faint, fontSize: typeScale.caption, letterSpacing: 1.4, marginTop: 6 }}
                   >
                     {formatDuration(current.duration_ms)}
                     {releaseYear(current.release_date) ? ` · ${releaseYear(current.release_date)}` : ''}
@@ -595,7 +627,7 @@ export default function ReviewScreen() {
                     {formatDate(current.added_at)}
                   </Text>
                   <Text
-                    style={{ color: t.faint, fontSize: 8, fontFamily: 'Menlo', letterSpacing: 1.2, marginTop: 6 }}
+                    style={{ color: t.faint, fontSize: 8, letterSpacing: 1.2, marginTop: 6 }}
                   >
                     STABILITY {card.stability.toFixed(1)}D · DIFFICULTY {card.difficulty.toFixed(1)} · REPS {card.reps} · LAPSES {card.lapses} · DUE {formatDate(card.due)}
                   </Text>
@@ -613,7 +645,7 @@ export default function ReviewScreen() {
                   borderColor: t.line,
                 }}
               >
-                <Text style={{ color: t.muted, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 1.4 }}>
+                <Text style={{ color: t.muted, fontSize: typeScale.caption, letterSpacing: 1.4 }}>
                   {lyricsOpen ? 'HIDE LYRICS' : 'SHOW LYRICS'}
                 </Text>
               </A11yPressable>
@@ -634,17 +666,17 @@ export default function ReviewScreen() {
                     </Text>
                   )}
                   {enrichment?.release_date ? (
-                    <Text style={{ color: t.faint, fontSize: 12, marginTop: spacing.sm }}>
+                    <Text style={{ color: t.faint, fontSize: typeScale.caption, marginTop: spacing.sm }}>
                       RELEASED · {enrichment.release_date}
                     </Text>
                   ) : null}
                   {enrichment?.writers ? (
-                    <Text style={{ color: t.faint, fontSize: 12, marginTop: 4 }}>
+                    <Text style={{ color: t.faint, fontSize: typeScale.caption, marginTop: 4 }}>
                       WRITTEN BY · {enrichment.writers}
                     </Text>
                   ) : null}
                   {enrichment?.producers ? (
-                    <Text style={{ color: t.faint, fontSize: 12, marginTop: 4 }}>
+                    <Text style={{ color: t.faint, fontSize: typeScale.caption, marginTop: 4 }}>
                       PRODUCED BY · {enrichment.producers}
                     </Text>
                   ) : null}
@@ -654,7 +686,7 @@ export default function ReviewScreen() {
                       onPress={() => Linking.openURL(`https://genius.com/songs/${enrichment.genius_id}`)}
                       style={{ marginTop: spacing.sm, marginBottom: spacing.md }}
                     >
-                      <Text style={{ color: t.accent, fontWeight: '700', fontSize: 12, letterSpacing: 1 }}>
+                      <Text style={{ color: t.accent, fontWeight: '700', fontSize: typeScale.caption, letterSpacing: 1 }}>
                         OPEN ON GENIUS →
                       </Text>
                     </A11yPressable>
@@ -663,28 +695,26 @@ export default function ReviewScreen() {
               ) : null}
             </>
           )}
-          {audio?.source === 'demo' && !flagged && !audio?.flagged ? (
+          {/* {audio?.source === 'demo' && !flagged && !audio?.flagged ? (
             <Text
               style={{
                 color: t.faint,
-                fontSize: 9,
+                fontSize: typeScale.caption,
                 letterSpacing: 1.5,
-                fontFamily: 'Menlo',
-                marginTop: 6,
+                                marginTop: 6,
               }}
             >
               DEMO TONE
             </Text>
-          ) : null}
+          ) : null} */}
           {audio?.source === 'unavailable' ? (
             <View style={{ alignItems: 'center', marginTop: spacing.sm }}>
               <Text
                 style={{
                   color: t.hard,
-                  fontSize: 9,
+                  fontSize: typeScale.caption,
                   letterSpacing: 1.5,
-                  fontFamily: 'Menlo',
-                }}
+                                  }}
               >
                 REAL AUDIO UNAVAILABLE
               </Text>
@@ -699,10 +729,9 @@ export default function ReviewScreen() {
                   <Text
                     style={{
                       color: t.accent,
-                      fontSize: 10,
+                      fontSize: typeScale.caption,
                       letterSpacing: 1.4,
-                      fontFamily: 'Menlo',
-                    }}
+                                          }}
                   >
                     OPEN IN SPOTIFY →
                   </Text>
@@ -714,10 +743,9 @@ export default function ReviewScreen() {
             <Text
               style={{
                 color: t.faint,
-                fontSize: 9,
+                fontSize: typeScale.caption,
                 letterSpacing: 1.5,
-                fontFamily: 'Menlo',
-                marginTop: 6,
+                                marginTop: 6,
               }}
             >
               {audio?.source === 'demo' ? 'PREVIEW BLOCKED · DEMO' : 'PREVIEW BLOCKED'}
@@ -727,10 +755,9 @@ export default function ReviewScreen() {
             <Text
               style={{
                 color: t.again,
-                fontSize: 9,
+                fontSize: typeScale.caption,
                 letterSpacing: 1.2,
-                fontFamily: 'Menlo',
-                marginTop: 4,
+                                marginTop: 4,
               }}
             >
               {audio?.source === 'demo'
@@ -742,10 +769,9 @@ export default function ReviewScreen() {
             <Text
               style={{
                 color: t.again,
-                fontSize: 9,
+                fontSize: typeScale.caption,
                 letterSpacing: 1.2,
-                fontFamily: 'Menlo',
-                marginTop: 4,
+                                marginTop: 4,
               }}
             >
               AUDIO ERROR · {playback.error}
@@ -820,26 +846,24 @@ export default function ReviewScreen() {
               color: t.ink,
               fontSize: 44,
               fontWeight: '800',
-              fontFamily: 'Menlo',
-              minWidth: 64,
+                            minWidth: 64,
               textAlign: 'center',
             }}
           >
             0:{String(remaining).padStart(2, '0')}
           </Text>
         </View>
-        <Text
+        {/* <Text
           style={{
             color: t.faint,
             fontSize: 8,
-            fontFamily: 'Menlo',
-            letterSpacing: 1.2,
+                        letterSpacing: 1.2,
             textAlign: 'center',
             marginTop: 2,
           }}
         >
           WINDOW {clock(snippetOffsetSec)} → {clock(windowEnd)} OF {clock(PREVIEW_SECONDS)}
-        </Text>
+        </Text> */}
       </View>
 
       <View
@@ -892,13 +916,13 @@ export default function ReviewScreen() {
                     color:
                       g === 'again' ? t.again : g === 'hard' ? t.hard : g === 'good' ? t.good : t.easy,
                     fontWeight: '800',
-                    fontSize: 12,
+                    fontSize: typeScale.caption,
                     letterSpacing: 1.5,
                   }}
                 >
                   {label}
                 </Text>
-                <Text style={{ color: t.muted, fontFamily: 'Menlo', fontSize: 12 }}>
+                <Text style={{ color: t.muted, fontSize: 12 }}>
                   {previews[g].display}
                 </Text>
               </A11yPressable>
@@ -924,7 +948,7 @@ function Chip({ label, onPress }: { label: string; onPress: () => void }) {
         borderColor: t.line,
       }}
     >
-      <Text style={{ color: t.muted, fontSize: 9, fontFamily: 'Menlo', letterSpacing: 0.6 }}>
+      <Text style={{ color: t.muted, fontSize: typeScale.caption, letterSpacing: 0.6 }}>
         {label}
       </Text>
     </A11yPressable>

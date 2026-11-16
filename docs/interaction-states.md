@@ -149,3 +149,21 @@ session's prompt mode is chosen later on /session.
   navigation, demo-tone playback and the locked loop; a real Deezer preview
   and per-track lyric calibration need the owner's phone and a Spotify-synced
   library.
+
+## 7. Deck-first additions (2026-11-16)
+
+- **Deck source is derived, not stored.** `deckSource(filter)` returns `weak`
+  for a weak filter, `playlist` for a `playlistId`, else `filter`. One deck
+  model, three sources; no migration.
+- **The lyric prompt is a ladder.** `promptRung({mode, syncedReady,
+  plainAvailable})` returns `synced → plain → song`. The active rung and its
+  reason are visible on the card. Plain text stays on its own rung and is never
+  timed to audio; grading is identical on every rung.
+- **Tab order is a preference.** `tabs.order` in `meta` holds a JSON array;
+  `normalizeTabOrder` drops unknown and duplicate routes and appends missing
+  defaults. The four route files never move. `/arrange` is pushed as a form
+  sheet; long-press any tab or use Settings → arrange tabs to reach it. The
+  bar renders from the stored order on every render, so returning from the
+  sheet is enough to show the change.
+- **Today opens on one numeral and one verb.** "In rotation" and "weakest"
+  were removed: they duplicated Decks and Stats.

@@ -1,8 +1,10 @@
 // Decks — a deck is a named preset over the review engine, not a copy of
 // anything. Stored in the decks table; the active one lives in meta.
+import { deckSource, type DeckSource } from '@earworm/core';
 import {
   createDeckRow,
   deleteDeckRow,
+  getDueCards,
   getSetting,
   listDeckRows,
   listPlaylistTrackIds,
@@ -13,9 +15,26 @@ import {
   setSetting,
   type DeckFilter,
 } from './db';
-import type { OrderMode } from '@earworm/core';
+import type { OrderMode, SegmentStrategy } from '@earworm/core';
 import { releaseYear } from './format';
 import { trackMatchesGenre } from './genres';
+
+export { deckSource };
+export type { DeckSource };
+
+export function sourceGlyph(source: DeckSource): string {
+  return source === 'weak' ? 'W' : source === 'playlist' ? 'P' : 'F';
+}
+
+// Per-deck due count comes from the same due queue the session uses, so the
+// number on the row is the number a tap will actually study.
+export function dueForDeck(
+  filter: DeckFilter,
+  strategy: SegmentStrategy,
+  now: Date = new Date(),
+): number {
+  return getDueCards(now, strategy, 10_000, { filter }).length;
+}
 
 export const DECK_ACTIVE_KEY = 'activeDeckId';
 

@@ -29,6 +29,7 @@ function RootStack() {
         }}
       >
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="arrange" options={{ presentation: 'formSheet' }} />
         <Stack.Screen name="login" />
         <Stack.Screen name="artist" />
         <Stack.Screen name="album" />

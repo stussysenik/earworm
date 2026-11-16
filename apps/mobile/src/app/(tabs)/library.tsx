@@ -2,7 +2,8 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { FlatList, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { spacing, radius, target } from '@earworm/ui';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { spacing, radius, target, typeScale } from '@earworm/ui';
 import { A11yPressable } from '@/components/A11yPressable';
 import { TrackArtwork } from '@/components/TrackArtwork';
 import { TrackRow } from '@/components/TrackRow';
@@ -28,6 +29,7 @@ const TABS: Array<{ id: Tab; label: string; placeholder: string }> = [
 
 export default function LibraryScreen() {
   const t = useTokens();
+  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [tab, setTab] = useState<Tab>('songs');
   const [search, setSearch] = useState('');
@@ -60,6 +62,10 @@ export default function LibraryScreen() {
 
   const cell = Math.floor((width - spacing.lg * 2 - spacing.md) / 2);
   const active = TABS.find((entry) => entry.id === tab)!;
+  const current = TABS.findIndex((entry) => entry.id === tab);
+  // Arrow stepper: same position, same row, either thumb — no eye travel.
+  const step = (direction: -1 | 1) =>
+    setTab(TABS[(current + direction + TABS.length) % TABS.length].id);
   const count = tab === 'songs' ? songs.length : tab === 'artists' ? artists.length : albums.length;
   const noun = tab === 'songs' ? 'TRACK' : tab === 'artists' ? 'ARTIST' : 'ALBUM';
 
@@ -68,7 +74,7 @@ export default function LibraryScreen() {
       <View
         style={{
           paddingHorizontal: spacing.lg,
-          paddingTop: 56,
+          paddingTop: insets.top + spacing.md,
           paddingBottom: spacing.md,
           flexDirection: 'row',
           alignItems: 'center',
@@ -86,11 +92,18 @@ export default function LibraryScreen() {
           <Text accessibilityRole="header" style={{ color: t.ink, fontSize: 22, fontWeight: '800' }}>
             Library
           </Text>
-          <Text style={{ color: t.faint, fontSize: 11, fontFamily: 'Menlo', marginTop: 2 }}>
+          <Text style={{ color: t.faint, fontSize: typeScale.caption, marginTop: 2 }}>
             {count} {count === 1 ? noun : `${noun}S`}
             {search ? ' MATCHING' : ''}
           </Text>
         </View>
+        <A11yPressable
+          label="Settings"
+          onPress={() => router.push('/settings')}
+          style={{ width: target, height: target, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Ionicons name="settings-outline" size={20} color={t.muted} />
+        </A11yPressable>
       </View>
 
       <View style={{ paddingHorizontal: spacing.lg }}>
@@ -138,8 +151,8 @@ export default function LibraryScreen() {
                 style={{
                   color: on ? t.ink : t.faint,
                   fontWeight: '700',
-                  fontSize: 12,
-                  letterSpacing: 1.4,
+                  fontSize: typeScale.small,
+                  letterSpacing: 1.0,
                 }}
               >
                 {entry.label}
@@ -155,6 +168,14 @@ export default function LibraryScreen() {
             </A11yPressable>
           );
         })}
+        <View style={{ marginLeft: 'auto', flexDirection: 'row', gap: spacing.xs }}>
+          <A11yPressable label="Previous view" onPress={() => step(-1)} style={{ width: target, height: target, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="chevron-back" size={22} color={t.ink} />
+          </A11yPressable>
+          <A11yPressable label="Next view" onPress={() => step(1)} style={{ width: target, height: target, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="chevron-forward" size={22} color={t.ink} />
+          </A11yPressable>
+        </View>
       </View>
 
       <View
@@ -167,7 +188,7 @@ export default function LibraryScreen() {
         }}
       >
         <Text
-          style={{ flex: 1, color: t.faint, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 1.2 }}
+          style={{ flex: 1, color: t.faint, fontSize: typeScale.caption, letterSpacing: 0.8 }}
         >
           {tab === 'songs'
             ? sort === 'newest'
@@ -189,7 +210,7 @@ export default function LibraryScreen() {
               borderColor: t.line,
             }}
           >
-            <Text style={{ color: t.muted, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 1 }}>
+            <Text style={{ color: t.muted, fontSize: typeScale.caption, letterSpacing: 0.6 }}>
               {sort === 'newest' ? 'DATE ↓' : 'A–Z ↑'}
             </Text>
           </A11yPressable>
@@ -245,10 +266,9 @@ export default function LibraryScreen() {
                 <Text
                   style={{
                     color: present ? t.accent : t.line,
-                    fontSize: 10,
+                    fontSize: typeScale.caption,
                     fontWeight: '800',
-                    fontFamily: 'Menlo',
-                  }}
+                                      }}
                 >
                   {letter}
                 </Text>
@@ -316,7 +336,7 @@ function ArtistRow({ item }: { item: ArtistSummary }) {
         <Text numberOfLines={1} style={{ color: t.ink, fontWeight: '700', fontSize: 15 }}>
           {item.name}
         </Text>
-        <Text style={{ color: t.muted, fontSize: 12, marginTop: 2 }}>
+        <Text style={{ color: t.muted, fontSize: typeScale.caption, marginTop: 2 }}>
           {item.total} {item.total === 1 ? 'track' : 'tracks'} · newest {formatDate(item.newest)}
         </Text>
       </View>
@@ -337,7 +357,7 @@ function AlbumCell({ item, size }: { item: AlbumSummary; size: number }) {
       <Text numberOfLines={1} style={{ color: t.ink, fontWeight: '700', fontSize: 13, marginTop: 6 }}>
         {item.album}
       </Text>
-      <Text numberOfLines={1} style={{ color: t.muted, fontSize: 11, marginTop: 2 }}>
+      <Text numberOfLines={1} style={{ color: t.muted, fontSize: typeScale.caption, marginTop: 2 }}>
         {item.artist} · {item.total}
       </Text>
     </A11yPressable>

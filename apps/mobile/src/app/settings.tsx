@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { spacing, radius, target } from '@earworm/ui';
+import { spacing, radius, target, typeScale } from '@earworm/ui';
 import {
   getDailyGoal,
   getSegmentStrategy,
@@ -290,6 +290,19 @@ export default function SettingsScreen() {
         />
       </Section>
 
+      <Section title="NAVIGATION">
+        <A11yPressable
+          label="Arrange tabs"
+          onPress={() => router.push('/arrange')}
+          style={{ minHeight: target, justifyContent: 'center' }}
+        >
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text style={{ color: t.ink, fontSize: 15 }}>arrange tabs</Text>
+            <Text style={{ color: t.faint, fontSize: 15 }}>›</Text>
+          </View>
+        </A11yPressable>
+      </Section>
+
       <Section title="DAILY GOAL">
         <View style={{ flexDirection: 'row', gap: spacing.sm }}>
           {[10, 20, 40].map((value) => {
@@ -340,7 +353,7 @@ export default function SettingsScreen() {
                 (account?.userId ? `${account.userId.slice(0, 8)}…` : 'your account')}
               {' · '}user-library-read · playlist-read-private
             </Text>
-            <Text style={{ color: t.faint, fontSize: 11, marginTop: 4, marginBottom: spacing.md }}>
+            <Text style={{ color: t.faint, fontSize: typeScale.caption, marginTop: 4, marginBottom: spacing.md }}>
               Last synced: {formatSync(getSetting('lastSyncAt'))}
               {' · '}
               {staleCount === 0
@@ -384,7 +397,7 @@ export default function SettingsScreen() {
                 }}
               >
                 {genresSyncing && genreProgress ? (
-                  <Text style={{ color: t.muted, fontFamily: 'Menlo', fontSize: 11 }}>
+                  <Text style={{ color: t.muted, fontSize: 11 }}>
                     GENRES {genreProgress.done}/{genreProgress.total}
                   </Text>
                 ) : (
@@ -394,7 +407,7 @@ export default function SettingsScreen() {
                 )}
               </A11yPressable>
               {genresNote ? (
-                <Text style={{ color: t.faint, fontSize: 11, marginTop: 4 }}>{genresNote}</Text>
+                <Text style={{ color: t.faint, fontSize: typeScale.caption, marginTop: 4 }}>{genresNote}</Text>
               ) : null}
               <A11yPressable
                 label="Sync Spotify playlists"
@@ -417,7 +430,7 @@ export default function SettingsScreen() {
                 )}
               </A11yPressable>
               {playlistsNote ? (
-                <Text style={{ color: t.faint, fontSize: 11, marginTop: 4 }}>{playlistsNote}</Text>
+                <Text style={{ color: t.faint, fontSize: typeScale.caption, marginTop: 4 }}>{playlistsNote}</Text>
               ) : null}
               <A11yPressable
                 label="Disconnect Spotify"
@@ -436,7 +449,7 @@ export default function SettingsScreen() {
               </A11yPressable>
             </View>
             {syncResult && (
-              <Text style={{ color: t.muted, fontSize: 12, marginTop: spacing.sm }}>
+              <Text style={{ color: t.muted, fontSize: typeScale.caption, marginTop: spacing.sm }}>
                 {syncResult}
               </Text>
             )}
@@ -500,7 +513,7 @@ export default function SettingsScreen() {
       <Text
         style={{
           color: t.faint,
-          fontSize: 11,
+          fontSize: typeScale.caption,
           lineHeight: 17,
           paddingHorizontal: spacing.lg,
           marginTop: spacing.xl,
@@ -533,8 +546,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
       <Text
         style={{
           color: t.faint,
-          fontFamily: 'Menlo',
-          fontSize: 10,
+                    fontSize: typeScale.caption,
           letterSpacing: 1.6,
           marginBottom: spacing.sm,
         }}
@@ -590,7 +602,7 @@ function ChoiceRow({
       <View style={{ flex: 1 }}>
         <Text style={{ color: t.ink, fontSize: 15, fontWeight: '600' }}>{label}</Text>
         {detail && (
-          <Text style={{ color: t.muted, fontSize: 12, marginTop: 2 }}>{detail}</Text>
+          <Text style={{ color: t.muted, fontSize: typeScale.caption, marginTop: 2 }}>{detail}</Text>
         )}
       </View>
     </A11yPressable>

@@ -6,7 +6,7 @@ import {
   useAuthRequest,
   type AuthRequestConfig,
 } from 'expo-auth-session';
-import { spacing, radius } from '@earworm/ui';
+import { spacing, radius, typeScale } from '@earworm/ui';
 import { DISCOVERY, REDIRECT_URI, SCOPES, exchangeCodeForToken } from '@earworm/spotify';
 import { A11yPressable } from '@/components/A11yPressable';
 import { saveTokens, syncLibrary, disconnect, AccountMismatchError } from '@/lib/auth';
@@ -136,10 +136,9 @@ export default function LoginScreen() {
             <Text
               style={{
                 color: t.accent,
-                fontSize: 11,
+                fontSize: typeScale.caption,
                 letterSpacing: 1.5,
-                fontFamily: 'Menlo',
-              }}
+                              }}
             >
               {head.toUpperCase()}
             </Text>
@@ -184,11 +183,9 @@ export default function LoginScreen() {
         <View
           style={{
             marginTop: spacing.xl,
-            padding: spacing.base,
-            borderRadius: radius.md,
-            borderWidth: 1,
-            borderColor: t.line,
-            backgroundColor: t.panel,
+            paddingTop: spacing.base,
+            borderTopWidth: 1,
+            borderTopColor: t.line,
           }}
         >
           <Text style={{ color: t.ink, fontWeight: '700', fontSize: 14 }}>
