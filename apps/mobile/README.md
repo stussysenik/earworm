@@ -1,56 +1,110 @@
-# Welcome to your Expo app 👋
+# earworm mobile
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+The Expo app. Hear a 15-second window, guess the song, grade recall; FSRS keeps
+the schedule. Local-first — the library, reviews and preferences live in
+`expo-sqlite` on the device, not on a server.
 
-## Get started
+Expo SDK 58 / React Native 0.88 / expo-router / React 19, inside the `pnpm`
+workspace at the repo root.
 
-1. Install dependencies
+## Where things live
 
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```
+src/app/                  every file is a route (Expo Router file-based routing)
+  (tabs)/                 the four-tab group: index (Today), decks, library, stats
+  _layout.tsx             root stack; pushed screens have no tab bar
+  arrange.tsx             tab order screen
+  session.tsx             setup: deck, prompt mode, lyric-bar length, snippet, order
+  review.tsx              the locked review loop (reads session config at mount)
+  track/[id].tsx          track detail + synced lyric view
+  login.tsx settings.tsx streak.tsx artist.tsx album.tsx
+src/components/           shared UI (A11yPressable, TrackArtwork, TrackRow, Waveform)
+  ui/                     token-driven primitives: Numeral, Hairline, Row, Button, Segments
+src/lib/                  device-side glue: db, player, audio resolution, lyrics, auth, sync
+theme.tsx                 useTokens() — the bridge from @earworm/ui tokens to the app
+app.json                  native config; ios/ and android/ are generated (CNG), never edit
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Route names matter: the preference key `today` maps to the `index.tsx` route.
+Adding a native capability means editing `app.json` or a config plugin, not the
+generated `ios/` or `android/` directories.
 
-### Other setup steps
+## Commands
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+From the repo root (see the root `README.md` for device install and OTA):
 
-## Learn more
+```bash
+pnpm dev              # Metro, plain
+pnpm dev:mcp          # Metro + local MCP bridge (device automation tools need this)
+pnpm typecheck        # strict tsc, all four packages
+pnpm test             # 89 vitest tests: core 53, spotify 22, ui 14
+pnpm device           # Debug build → device named "senik" (Metro serves the JS)
+pnpm device:release   # Release build with bundled JS and the OTA config
+```
 
-To learn more about developing your project with Expo, look at the following resources:
+Inside `apps/mobile`:
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```bash
+npx expo lint         # currently reports 25 pre-existing hook errors — recorded debt
+npx expo-doctor       # after dependency changes
+npx expo export --platform ios   # bundle check (green)
+npx expo export --platform web   # currently fails on expo-sqlite wasm — recorded debt
+```
 
-## Join the community
+Install Expo packages with `npx expo install`, never a raw package-manager add.
 
-Join our community of developers creating universal apps.
+## The tab bar
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Four routes, fixed; only their display order is a preference. `lib/tabOrder.ts`
+stores `tabs.order` in `meta`, normalized so unknown or duplicate names are
+dropped and missing defaults are appended. Long-press any tab opens
+`/arrange` (also reachable from Settings → arrange tabs); up/down moves a tab,
+reset restores `today, decks, library, stats`.
+
+A save applies after one JS reload. Expo Router keeps the navigator's screen
+order from first mount, so re-rendering the bar cannot reorder it —
+`arrange.tsx` calls `reloadAppAsync` when the order changed. The bar uses the
+native tab bar with a `tabBarButton` long-press; there is no custom tab-bar
+component.
+
+## Audio and lyrics
+
+One shared player in `lib/player.ts` — the review and track screens can never
+sound at once. The audio session sets `playsInSilentMode`, so the iPhone ring /
+silent switch does not mute a review. Elapsed time and progress come from the
+audio clock inside the card's window, not a wall-clock timer.
+
+A real Spotify track gets a real recording: Spotify's own 30-second excerpt,
+then Deezer's exact-ISRC endpoint, then a text search, then an explicit
+`REAL AUDIO UNAVAILABLE` state with an OPEN IN SPOTIFY link. Demo fixtures keep
+generated tones. Signed Deezer URLs expire in about 15 minutes, so the cache
+TTL is 10 minutes.
+
+Lyrics are synced or nothing: a plain-text block is never shown as a timed bar.
+No timed lines means `SYNCED LYRICS UNAVAILABLE · SONG ID`. A per-track OFFSET
+recorded in `enrichment.offset_ms` calibrates the 30-second excerpt; the control
+lives in the review loop and on the track page.
+
+## Design system
+
+All visual values come from `packages/ui/src/tokens.ts`; `useTokens()` exposes
+them. No raw hex, no Menlo, no section cards — hairlines and space separate
+things, and colour marks state rather than carrying the surface. Chromium type
+is 11/12/14px, rows 60pt, touch targets 44pt, numerals 56pt tabular with
+Dynamic Type allowed to grow them.
+
+The 16-screen mock this build implements is in
+`docs/mocks/2026-11-16-deck-first-ia/`.
+
+## Native-only testing exception
+
+Spotify sign-in uses the `earworm://` redirect and `expo-secure-store`, which
+have no web equivalent; OTA updates are native too. Web is demo-UI only. Verify
+auth and OTA on a device build — a store release is native, so real users sign
+in through the scheme and keychain normally.
+
+## More
+
+Root `README.md` — install, devices, OTA, daily gates. `AGENTS.md` — repo law.
+`JOURNAL.md` — why every decision was made. `docs/interaction-states.md` — the
+review state machine. `docs/ios-device-build.md` — device and signing triage.

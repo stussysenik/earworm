@@ -94,9 +94,22 @@ pnpm test                       # vitest: core (FSRS/queue/lyrics) + spotify
 Four tabs: **Today** (due count, streak, session) · **Decks** (named FSRS
 presets + your Spotify playlists as decks) · **Library** (saves, artists,
 albums; A–Z rail) · **Stats** (retention, coverage, per-decade/per-genre).
+Long-press a tab to arrange the order; up/down moves it, reset restores the
+default, and a saved order applies after one reload.
+
+A session is configured once on **/session** — deck, prompt mode, lyric-bar
+length (1/2/4 lines), snippet length (10/15/20/30s), queue order. **/review**
+reads that config as a locked fact and runs the loop without drifting.
 
 Two review modes: **Song ID** (blind recall) · **Lyrics** (prompt line →
 recall; synced karaoke view on track pages with a per-song OFFSET calibration).
+Plain lyrics are never shown as a timed bar: with no synced lines the app says
+`SYNCED LYRICS UNAVAILABLE · SONG ID`.
+
+A real Spotify track plays a real recording: Spotify's excerpt → Deezer's exact
+ISRC → text search → an explicit `REAL AUDIO UNAVAILABLE` state with an OPEN IN
+SPOTIFY link. Demo cards keep generated tones. One shared player means only one
+thing sounds at a time, and the ring / silent switch does not mute it.
 
 ## Spotify consent
 
@@ -113,7 +126,23 @@ playlists**.
 ## Docs
 
 - `AGENTS.md` — repo law (workspace, MCP, guardrails, `ios/` is generated).
+- `apps/mobile/README.md` — the app itself: routes, tab order, audio, tokens.
 - `JOURNAL.md` — every decision with its reasoning. Append-only.
-- `docs/interaction-states.md` — the state machines behind the review loop.
-- `docs/mocks/2026-11-16-trainer-ia/` — approved IA (the 4-tab design).
+- `docs/interaction-states.md` — the review state machine and screen inventory.
+- `docs/ios-device-build.md` — device + signing triage (VPN, cable, profiles).
+- `docs/specs/CAPABILITY-MAP.md` — what the app can do and where it lives.
+- `docs/mocks/2026-11-16-deck-first-ia/` — the approved 16-screen mock, with
+  screenshots, that this build implements.
+- `docs/superpowers/plans/2026-11-16-deck-first-production.md` — the seven-slice
+  production plan.
 - `tasks/todo.md` — the ledger. A tick is a claim; verify with the gates above.
+- `tasks/lessons.md` — corrections from owner feedback, re-read each session.
+
+## Known debt (not claimed green)
+
+- `expo lint` reports 25 pre-existing React-hook errors in older files.
+- Web export cannot resolve the `expo-sqlite` wasm module. Web is demo-only
+  anyway (auth and OTA are native-only).
+- Physical-device pass is owed: simulator verification covered layout,
+  navigation, real-audio resolution, the synced bar and live tab order; karaoke
+  feel, the silent switch and a real Spotify-synced library still need the phone.
