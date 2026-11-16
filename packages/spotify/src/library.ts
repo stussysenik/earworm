@@ -4,7 +4,13 @@ export interface SavedTrack {
   trackId: string;
   title: string;
   artist: string;
+  artistIds: string[];
   album: string;
+  albumType: string | null;
+  releaseDate: string | null;
+  releaseDatePrecision: string | null;
+  trackNumber: number | null;
+  discNumber: number | null;
   artworkUrl: string | null;
   durationMs: number;
   addedAt: string;
@@ -94,14 +100,33 @@ function normalizeSavedTrack(item: unknown): SavedTrack | null {
   const artistNames = artists
     .map((a) => (a as { name?: unknown }).name)
     .filter((n): n is string => typeof n === 'string');
-  const album = (track.album ?? {}) as { name?: unknown; images?: Array<{ url?: unknown }> };
+  const artistIds = artists
+    .map((a) => (a as { id?: unknown }).id)
+    .filter((id): id is string => typeof id === 'string');
+  const album = (track.album ?? {}) as {
+    name?: unknown;
+    release_date?: unknown;
+    release_date_precision?: unknown;
+    album_type?: unknown;
+    images?: Array<{ url?: unknown }>;
+  };
   const images = Array.isArray(album.images) ? album.images : [];
   const artwork = images.find((img) => typeof img.url === 'string');
+  const asInt = (value: unknown): number | null =>
+    typeof value === 'number' && Number.isFinite(value) ? Math.trunc(value) : null;
+  const asStr = (value: unknown): string | null =>
+    typeof value === 'string' && value.trim() ? value : null;
   return {
     trackId: track.id,
     title: typeof track.name === 'string' ? track.name : 'Unknown title',
     artist: artistNames.join(', ') || 'Unknown artist',
+    artistIds,
     album: typeof album.name === 'string' ? album.name : '',
+    albumType: asStr(album.album_type),
+    releaseDate: asStr(album.release_date),
+    releaseDatePrecision: asStr(album.release_date_precision),
+    trackNumber: asInt(track.track_number),
+    discNumber: asInt(track.disc_number),
     artworkUrl: typeof artwork?.url === 'string' ? artwork.url : null,
     durationMs: Number(track.duration_ms ?? 0) || 0,
     addedAt: typeof wrapped?.added_at === 'string' ? wrapped.added_at : '',

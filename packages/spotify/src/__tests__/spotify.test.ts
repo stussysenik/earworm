@@ -74,8 +74,15 @@ describe('fetchSavedTracks', () => {
       id,
       name: title,
       duration_ms: 180_000,
-      artists: [{ name: 'Artist' }],
-      album: { name: 'Album', images: [{ url: 'https://img/x' }] },
+      track_number: 3,
+      artists: [{ id: 'a1', name: 'Artist' }],
+      album: {
+        name: 'Album',
+        album_type: 'album',
+        release_date: '1999-08-12',
+        release_date_precision: 'day',
+        images: [{ url: 'https://img/x' }],
+      },
     },
   });
 
@@ -88,6 +95,12 @@ describe('fetchSavedTracks', () => {
     const tracks = await fetchSavedTracks(fetchImpl, 'at');
     expect(tracks.map((t) => t.trackId)).toEqual(['a', 'b']);
     expect(tracks[0].artworkUrl).toBe('https://img/x');
+    expect(tracks[0]).toMatchObject({
+      releaseDate: '1999-08-12',
+      albumType: 'album',
+      trackNumber: 3,
+      artistIds: ['a1'],
+    });
   });
 
   it('honors 429 with Retry-After and retries', async () => {

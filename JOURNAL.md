@@ -303,3 +303,16 @@ Append-only. A changed mind is a new entry marking the old one superseded.
   track screen transcript will deep-link those exact seconds. NOT verified:
   the listen screen on the phone — CoreDevice 1011 again, so LYRICS MODE and
   the transcript have never been seen on the device.
+
+## 2026-11-16 — Slice 1: release metadata (schema v3) + artist ids
+
+- packages/spotify now maps `album.release_date`, `release_date_precision`,
+  `album_type`, `track_number`, `disc_number` and per-artist ids; fixture test
+  covers it (15/15).
+- tracks table gains the same columns + `artist_ids` (JSON). Migration is
+  existence-checked ALTERs; fresh installs get the columns in the DDL; Drizzle
+  mirror (`lib/schema.ts`) updated in lockstep.
+- One re-sync backfills the 2,028 tracks — on device only (token never leaves
+  the phone), owner triggers Settings → Sync once.
+- Lyrics-mode sync (previous entry) untouched: Genius `release_date` remains
+  the CREDITS row; Spotify's structured date is now available for FILTERS.

@@ -14,6 +14,12 @@ export const tracks = sqliteTable('tracks', {
   source: text('source').notNull().default('spotify'),
   fetchedAt: text('fetched_at'),
   unavailableAt: text('unavailable_at'),
+  releaseDate: text('release_date'),
+  releaseDatePrecision: text('release_date_precision'),
+  albumType: text('album_type'),
+  trackNumber: integer('track_number'),
+  discNumber: integer('disc_number'),
+  artistIds: text('artist_ids').notNull().default('[]'),
 });
 
 export const fsrsCards = sqliteTable('fsrs_cards', {

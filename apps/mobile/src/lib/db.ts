@@ -24,7 +24,13 @@ CREATE TABLE IF NOT EXISTS tracks (
   added_at TEXT NOT NULL DEFAULT '',
   source TEXT NOT NULL DEFAULT 'spotify',
   fetched_at TEXT,
-  unavailable_at TEXT
+  unavailable_at TEXT,
+  release_date TEXT,
+  release_date_precision TEXT,
+  album_type TEXT,
+  track_number INTEGER,
+  disc_number INTEGER,
+  artist_ids TEXT NOT NULL DEFAULT '[]'
 );
 CREATE TABLE IF NOT EXISTS fsrs_cards (
   track_id TEXT NOT NULL,
@@ -92,6 +98,16 @@ function migrate(database: SQLiteDatabase): void {
   }
   if (!trackCols.has('unavailable_at')) {
     database.execSync('ALTER TABLE tracks ADD COLUMN unavailable_at TEXT');
+  }
+  for (const [column, ddl] of [
+    ['release_date', 'ALTER TABLE tracks ADD COLUMN release_date TEXT'],
+    ['release_date_precision', 'ALTER TABLE tracks ADD COLUMN release_date_precision TEXT'],
+    ['album_type', 'ALTER TABLE tracks ADD COLUMN album_type TEXT'],
+    ['track_number', 'ALTER TABLE tracks ADD COLUMN track_number INTEGER'],
+    ['disc_number', 'ALTER TABLE tracks ADD COLUMN disc_number INTEGER'],
+    ['artist_ids', `ALTER TABLE tracks ADD COLUMN artist_ids TEXT NOT NULL DEFAULT '[]'`],
+  ] as Array<[string, string]>) {
+    if (!trackCols.has(column)) database.execSync(ddl);
   }
   const enrCols = new Set(
     database.getAllSync<{ name: string }>('PRAGMA table_info(enrichment)').map((c) => c.name),
@@ -190,6 +206,12 @@ export function upsertTracks(
     artworkUrl?: string | null;
     durationMs?: number;
     addedAt?: string;
+    releaseDate?: string | null;
+    releaseDatePrecision?: string | null;
+    albumType?: string | null;
+    trackNumber?: number | null;
+    discNumber?: number | null;
+    artistIds?: string[];
   }>,
   source: TrackSource,
 ): number {
@@ -197,8 +219,9 @@ export function upsertTracks(
   const database = db();
   const statement = database.prepareSync(
     `INSERT OR REPLACE INTO tracks
-     (track_id, title, artist, album, artwork_url, duration_ms, added_at, source, fetched_at, unavailable_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+     (track_id, title, artist, album, artwork_url, duration_ms, added_at, source, fetched_at,
+      unavailable_at, release_date, release_date_precision, album_type, track_number, disc_number, artist_ids)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)`,
   );
   try {
     for (const track of tracks) {
@@ -212,6 +235,12 @@ export function upsertTracks(
         track.addedAt ?? '',
         source,
         fetchedAt,
+        track.releaseDate ?? null,
+        track.releaseDatePrecision ?? null,
+        track.albumType ?? null,
+        track.trackNumber ?? null,
+        track.discNumber ?? null,
+        JSON.stringify(track.artistIds ?? []),
       ]);
     }
   } finally {
