@@ -16,6 +16,8 @@ import {
   type DueRow,
 } from '@/lib/db';
 import { pickPromptLine, previewSchedule, type Grade } from '@earworm/core';
+import { getActiveDeck, type Deck } from '@/lib/decks';
+import { trackMatchesGenre } from '@/lib/genres';
 import { A11yPressable } from '@/components/A11yPressable';
 import { MysteryArtwork, TrackArtwork } from '@/components/TrackArtwork';
 import { Waveform } from '@/components/Waveform';
@@ -25,6 +27,7 @@ import { type EnrichmentRow } from '@/lib/db';
 import { stableHash } from '@/lib/hash';
 import { getDemoAudioUri } from '@/lib/demoAudio';
 import { useTokens } from '@/theme';
+import { formatDate, formatDuration, releaseYear } from '@/lib/format';
 
 type Phase = 'listen' | 'revealed';
 
@@ -35,12 +38,41 @@ const GRADES: Array<{ grade: Grade; label: string }> = [
   { grade: 'easy', label: 'EASY' },
 ];
 
+const ORDER_MODES = ['due', 'random', 'hardest', 'newest'] as const;
+
+type OrderSetting = (typeof ORDER_MODES)[number];
+
+function orderFromSetting(value: string | undefined): OrderSetting {
+  return (ORDER_MODES as readonly string[]).includes(value ?? '')
+    ? (value as OrderSetting)
+    : 'due';
+}
+
+// Queue construction reads the persisted order + active deck from meta —
+// mount-time state; every session remounts /review.
+function buildQueue(order: OrderSetting): DueRow[] {
+  const deck = getActiveDeck();
+  const filter = deck?.filter ?? null;
+  const genre = filter?.genre;
+  return getDueCards(new Date(), getSegmentStrategy(), 100, {
+    order,
+    filter,
+    genreMatch: genre ? (ids: string[]) => trackMatchesGenre(ids, genre) : undefined,
+  });
+}
+
 export default function ReviewScreen() {
   const t = useTokens();
   const strategy = useMemo(() => getSegmentStrategy(), []);
   const snippetSeconds = useMemo(() => getSnippetSeconds(), []);
 
-  const [queue] = useState<DueRow[]>(() => getDueCards(new Date(), strategy, 100));
+  const [order, setOrder] = useState<OrderSetting>(() =>
+    orderFromSetting(getSetting('review.order', 'due')),
+  );
+  const [activeDeck, setActiveDeck] = useState<Deck | null>(() => getActiveDeck());
+  const [queue, setQueue] = useState<DueRow[]>(() =>
+    buildQueue(orderFromSetting(getSetting('review.order', 'due'))),
+  );
   const [index, setIndex] = useState(0);
   const [phase, setPhase] = useState<Phase>('listen');
   const [playing, setPlaying] = useState(false);
@@ -112,6 +144,22 @@ export default function ReviewScreen() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, phase, current?.track_id, current?.segment_index]);
+
+  const cycleOrder = useCallback(() => {
+    setOrder((value) => {
+      const next = ORDER_MODES[(ORDER_MODES.indexOf(value) + 1) % ORDER_MODES.length];
+      setSetting('review.order', next);
+      setQueue(buildQueue(next));
+      setActiveDeck(getActiveDeck());
+      setIndex(0);
+      setPhase('listen');
+      setPlaying(false);
+      setElapsedMs(0);
+      setDone(0);
+      setFlagged(false);
+      return next;
+    });
+  }, []);
 
   const toggleMode = useCallback(() => {
     setMode((value) => {
@@ -320,22 +368,58 @@ export default function ReviewScreen() {
 
       <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.lg, flex: 1 }}>
         <View style={{ alignItems: 'center' }}>
-          <A11yPressable
-            label="Toggle lyrics mode"
-            onPress={toggleMode}
-            style={{
-              marginBottom: spacing.md,
-              paddingVertical: 5,
-              paddingHorizontal: spacing.md,
-              borderRadius: radius.sm,
-              borderWidth: 1,
-              borderColor: t.line,
-            }}
-          >
-            <Text style={{ color: t.faint, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 1.4 }}>
-              MODE · {mode === 'lyrics' ? 'LYRICS' : 'SONG ID'}
-            </Text>
-          </A11yPressable>
+          <View style={{ flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md }}>
+            <A11yPressable
+              label="Toggle lyrics mode"
+              onPress={toggleMode}
+              style={{
+                paddingVertical: 5,
+                paddingHorizontal: spacing.md,
+                borderRadius: radius.sm,
+                borderWidth: 1,
+                borderColor: t.line,
+              }}
+            >
+              <Text style={{ color: t.faint, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 1.4 }}>
+                MODE · {mode === 'lyrics' ? 'LYRICS' : 'SONG ID'}
+              </Text>
+            </A11yPressable>
+            <A11yPressable
+              label={`Order: ${order}. Tap to cycle`}
+              onPress={cycleOrder}
+              style={{
+                paddingVertical: 5,
+                paddingHorizontal: spacing.md,
+                borderRadius: radius.sm,
+                borderWidth: 1,
+                borderColor: t.line,
+              }}
+            >
+              <Text style={{ color: t.faint, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 1.4 }}>
+                ORDER · {order.toUpperCase()}
+              </Text>
+            </A11yPressable>
+            {activeDeck ? (
+              <A11yPressable
+                label={`Deck ${activeDeck.name}. Tap to manage`}
+                onPress={() => router.push('/decks')}
+                style={{
+                  paddingVertical: 5,
+                  paddingHorizontal: spacing.md,
+                  borderRadius: radius.sm,
+                  borderWidth: 1,
+                  borderColor: t.accent,
+                }}
+              >
+                <Text
+                  numberOfLines={1}
+                  style={{ color: t.accent, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 1.4, maxWidth: 130 }}
+                >
+                  DECK · {activeDeck.name.toUpperCase()}
+                </Text>
+              </A11yPressable>
+            ) : null}
+          </View>
           {phase === 'listen' && mode === 'lyrics' && lyricStatus === 'ready' ? (
             <View style={{ alignItems: 'center', paddingHorizontal: spacing.sm }}>
               <Text
@@ -375,7 +459,7 @@ export default function ReviewScreen() {
           ) : phase === 'listen' ? (
             <MysteryArtwork size={120} />
           ) : (
-            <TrackArtwork title={current.title} artworkUrl={current.artwork_url} size={120} />
+            <TrackArtwork title={current.title} artworkUrl={current.artwork_url} size={208} />
           )}
           <Text
             accessibilityLiveRegion="polite"
@@ -401,7 +485,22 @@ export default function ReviewScreen() {
                 {current.artist}
               </Text>
               {current.album ? (
+                <>
                 <Text style={{ color: t.faint, fontSize: 13, marginTop: 2 }}>{current.album}</Text>
+                <Text
+                  style={{ color: t.faint, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 1.4, marginTop: 6 }}
+                >
+                  {formatDuration(current.duration_ms)}
+                  {releaseYear(current.release_date) ? ` · ${releaseYear(current.release_date)}` : ''}
+                  {' · ADDED '}
+                  {formatDate(current.added_at)}
+                </Text>
+                <Text
+                  style={{ color: t.faint, fontSize: 8, fontFamily: 'Menlo', letterSpacing: 1.2, marginTop: 6 }}
+                >
+                  STABILITY {card.stability.toFixed(1)}D · DIFFICULTY {card.difficulty.toFixed(1)} · REPS {card.reps} · LAPSES {card.lapses} · DUE {formatDate(card.due)}
+                </Text>
+              </>
               ) : null}
               <A11yPressable
                 label="Toggle lyrics and credits"

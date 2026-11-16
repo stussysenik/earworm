@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, ScrollView, Text, TextInput, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { listSimilarTracks } from '@/lib/db';
 import { Ionicons } from '@expo/vector-icons';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { spacing, radius, target } from '@earworm/ui';
@@ -20,6 +21,8 @@ const LENGTHS = [10, 15, 20, 30];
 export default function TrackScreen() {
   const t = useTokens();
   const { id } = useLocalSearchParams<{ id: string }>();
+  // Siblings by same album, then same artist, then same decade — pure SQL.
+  const [similar] = useState(() => (id ? listSimilarTracks(id, 8) : []));
   const [track, setTrack] = useState<LibraryTrack | null>(null);
   const [due, setDue] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -515,6 +518,42 @@ export default function TrackScreen() {
             {linkError ?? 'The pinned link is what OPEN PINNED VIDEO opens. The preview still comes from Deezer.'}
           </Text>
         </View>
+
+        {similar.length > 0 ? (
+          <View style={{ marginTop: spacing.lg }}>
+            <Text style={{ color: t.faint, fontSize: 10, fontFamily: 'Menlo', letterSpacing: 2 }}>
+              SIMILAR · ALBUM / ARTIST / DECADE
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: spacing.md, paddingTop: spacing.sm }}
+            >
+              {similar.map((row) => (
+                <A11yPressable
+                  key={row.track_id}
+                  label={`Open ${row.title}`}
+                  onPress={() => router.push(`/track/${row.track_id}`)}
+                  style={{ width: 112, alignItems: 'center' }}
+                >
+                  <TrackArtwork title={row.title} artworkUrl={row.artwork_url} size={112} />
+                  <Text
+                    numberOfLines={2}
+                    style={{ color: t.ink, fontSize: 11, lineHeight: 15, marginTop: 6, alignSelf: 'stretch' }}
+                  >
+                    {row.title}
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    style={{ color: t.muted, fontSize: 9, marginTop: 1, alignSelf: 'stretch' }}
+                  >
+                    {row.artist}
+                  </Text>
+                </A11yPressable>
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
 
         {track?.unavailable ? (
           <Text style={{ color: t.again, fontSize: 12, marginTop: spacing.md }}>

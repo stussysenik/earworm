@@ -316,3 +316,45 @@ Append-only. A changed mind is a new entry marking the old one superseded.
   the phone), owner triggers Settings → Sync once.
 - Lyrics-mode sync (previous entry) untouched: Genius `release_date` remains
   the CREDITS row; Spotify's structured date is now available for FILTERS.
+
+
+## 2026-11-16 — The trainer: order, decks, genres, stats, similar (schema-complete)
+
+Trainer screen went from "FSRS works, library works" to a complete local
+trainer. Everything below is committed + typechecked + bundled (Metro dev
+compile: HTTP 200) — none of it has been seen on a phone (Mullvad; CoreDevice
+1011; user asked to proceed anyway).
+
+- **Order control lives ON the session** (ORDER pill, mount-time persisted in
+  `review.order`): DUE (default) · RANDOM · HARDEST (null-stability first,
+  then stability ASC, difficulty DESC) · NEWEST (added_at DESC). RANDOM uses
+  optimal adjacent-track interleave — reorg-by-frequency; provably zero
+  same-song adjacency when feasible, the max−other−1 floor on skewed decks
+  (packages/core/src/queue.ts, 6 new tests, 46/46).
+- **Decks** = named presets over the review engine (not copies): table
+  `decks` (name, filter_json, order_mode, default_mode); /decks screen with
+  decade (release_date), genre (artist_genres), artist substring filters,
+  live match count; applying a deck sets order + prompt mode and badges the
+  queue. The Today header starts decks/stats screens.
+- **Schema v3 backfill path**: sync now maps album.release_date,
+  release_date_precision, album_type, track_number, disc_number, artist_ids
+  (Spotify `/me/tracks` payload); one re-sync in-app backfills 2,028 tracks.
+  `/v1/artists?ids=` (50/call, 429-backoff) → artist_genres; cached forever
+  (artist genres move slower than releases); SYNC GENRES lives in Settings.
+- **Stats screen /stats**: DUE NOW · STREAK · COVERAGE (reviewed cards /
+  track count) · RETENTION 30d (1 − AGAIN-share of review_log) · PER DECADE
+  and PER GENRE bars · WEAKEST 10 (lowest stability) linking to /track.
+- **Track screen SIMILAR**: same album → same artist → same decade (substr
+  year-prefix), pure SQL, horizontal cue chips.
+- **Reveal closed**: 208px cover, DURATION · RELEASE-YEAR · ADDED caption and
+  STABILITY/DIFFICULTY/REPS/LAPSES/DUE mono line under the artist.
+- **Accounts separation**: NOT done this session — spotifyUserId/
+  spotifyDisplayName still live in meta (they carry account-switch
+  protection); a dedicated `accounts` table is a migration to run with the
+  phone connected. Genius note: release_date from Genius stays CREDITS-only.
+- **docs/interaction-states.md** is the new state record (M05 diagram): every
+  transition, queue rule, HIG pass findings (44pt targets via A11yPressable,
+  decorative images unannounced, manual 56pt top padding — Dynamic Type
+  unclamped mono rows, logged as debt).
+- **Release backfill is a phone action**: Settings → Sync library backfills
+  metadata; then SYNC GENRES; then the decade/artist slices of stats go live.

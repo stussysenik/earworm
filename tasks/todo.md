@@ -4,41 +4,48 @@ Owner asks (2026-11-16, newest first). Horizon: long-term build, done in
 verified slices. Anything marked (needs phone) is blocked until the phone is
 back on the Mac's Wi-Fi — it is currently `unavailable`.
 
-## Slice 1 — Release metadata sync (schema v3)
-- [ ] `packages/spotify/src/library.ts`: map `album.release_date`,
-      `release_date_precision`, `album.album_type`, `track_number`, `disc_number`
-- [ ] `apps/mobile/src/lib/db.ts`: columns + upsert mapping; `lib/schema.ts` mirror
-- [ ] One re-sync to backfill 2,028 tracks
+## Slice 1 — Release metadata sync (schema v3) — code shipped 2026-11-16
+- [x] `packages/spotify/src/library.ts`: maps release_date, precision, album_type,
+      track_number, disc_number, artist_ids (15/15 tests follow the fixture)
+- [x] `apps/mobile/src/lib/db.ts`: columns + guarded ALTERs; upsert mapping;
+      `lib/schema.ts` mirror
+- [ ] One re-sync to backfill 2,028 tracks (PHONE ACTION — owner, on device)
 
-## Slice 2 — Review queue under user control
-- [ ] Order modes: due (default) · random · hardest (lowest stability) · newest
-- [ ] Random never plays the same song twice in a row
-      (`interleaveQueue`: swap adjacent equal trackIds; accept if none differ)
-- [ ] Filters: artist · album · release year/decade · genre (Slice 4) · hardest
-- [ ] DECKS screen: named saved decks (new `decks` table: id, name, filter_json,
-      created_at); a deck = review engine with a preset filter
+## Slice 2 — Review queue under user control — shipped 2026-11-16
+- [x] Order modes: due (default) · random · hardest · newest (ORDER pill,
+      mount-persisted, mid-session rebuild)
+- [x] Random never plays the same song twice in a row — optimal interleave in
+      packages/core/src/queue.ts (formula: max − other − 1 adjacency floor;
+      zero when feasible); 46/46 core tests
+- [x] Filters: artist · album · decade · release-year range · genre — via deck
+      filter (JS predicate shared with queue)
+- [x] DECKS screen (`decks` table): named presets; match-count preview;
+      applies order + prompt mode on selection; Today header routes to it
 
-## Slice 3 — Reveal screen, album-first
-- [ ] Tap reveal: large cover (reuse TrackArtwork at 240px), title, artist,
-      album, release year, duration, added date, FSRS stats
-      (stability / difficulty / lapses / reps / due) from the fsrs_cards row
+## Slice 3 — Reveal screen, album-first — shipped 2026-11-16
+- [x] 208px cover; title, artist, album, DURATION · RELEASE YEAR · ADDED row;
+      FSRS mono panel (stability / difficulty / reps / lapses / due)
 
 ## Slice 4 — Accounts separation + data science
 - [ ] `accounts` table (provider, account_id, display_name, tokens, linked_at,
       last_sync_at) replacing spotify keys in `meta` — user management out of
       the song path
-- [ ] Genre fetch: `/v1/artists?ids=` batches (50/call) → `artist_genres`
-      (artist_name, genre); cached forever
-- [ ] Stats card: retention % (30d), library coverage % reviewed, streak days,
-      weakest 10 cards, counts per decade/genre, retention per artist
-- [ ] "Similar" on track screen: same-album + same-artist + same-decade (pure SQL)
+- [ ] `accounts` table (provider, account_id, display_name, tokens, linked_at,
+      last_sync_at) replacing spotify keys in `meta` — PHONE-ADJACENT MIGRATION
+- [x] Genre fetch: `/v1/artists?ids=` batches (50/call, 429-backoff) →
+      `artist_genres` (artist_id, artist_name, genres JSON); SYNC GENRES in
+      Settings; cached forever
+- [x] Stats screen /stats: retention 30d, coverage %, streak, weakest 10
+      (lowest stability), PER DECADE + PER GENRE bars (no per-artist retention yet)
+- [x] "Similar" on track screen: same-album + same-artist + same-decade (pure SQL)
 
 ## Slice 5 — Apple HIG / IxDF interaction slice
-- [ ] docs/interaction-states.md: state diagram of the review loop
-      (idle → listen → reveal → grade → next) and the queue states
-- [ ] Screen-by-screen pass against HIG: 44pt targets, safe areas, large-title
-      pattern, Dynamic Type, VoiceOver labels
-- [ ] Verify on device (needs phone)
+- [x] docs/interaction-states.md: M05 state diagram (review loop + queue +
+      deck rules) + screen inventory
+- [x] HIG pass by code read: 44pt targets via A11yPressable, decorative images
+      unannounced, manual 56pt safe-area padding, Dynamic Type rows unclamped
+      (logged debt), monochrome-carries-surface respected
+- [ ] Verify on device (blocked — Mullvad; CoreDevice 1011)
 
 ## Started / shipped
 - 2026-11-16 YouTube iframe embed removed (error 152-4, global late-2026

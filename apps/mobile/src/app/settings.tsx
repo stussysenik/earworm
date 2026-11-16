@@ -13,6 +13,7 @@ import {
   setSetting,
   resetAll,
   getSetting,
+  genreArtistCount,
 } from '@/lib/db';
 import { ensureDemoLibrary } from '@/lib/seed';
 import {
@@ -23,6 +24,7 @@ import {
   signOutAndErase,
   syncLibrary,
 } from '@/lib/auth';
+import { syncArtistGenres } from '@/lib/genres';
 import { A11yPressable } from '@/components/A11yPressable';
 import { useTheme, useTokens, type ThemeOverride } from '@/theme';
 import type { SegmentStrategy } from '@earworm/core';
@@ -40,6 +42,10 @@ export default function SettingsScreen() {
   const [staleCount, setStaleCount] = useState(() => countUnavailableTracks());
   const [connected, setConnected] = useState<boolean | null>(null);
   const [syncing, setSyncing] = useState(false);
+  const [genresSyncing, setGenresSyncing] = useState(false);
+  const [genreCount, setGenreCount] = useState(0);
+  const [genreProgress, setGenreProgress] = useState<{ done: number; total: number } | null>(null);
+  const [genresNote, setGenresNote] = useState<string | null>(null);
   const [syncResult, setSyncResult] = useState<string | null>(null);
 
   useEffect(() => {
@@ -87,6 +93,7 @@ export default function SettingsScreen() {
     setLibraryCards(countTotalCards(getSegmentStrategy()));
     ensureCards(getSegmentStrategy());
     setAccount(await getSpotifyAccount());
+    setGenreCount(genreArtistCount());
   }, []);
 
   const syncNow = useCallback(async () => {
@@ -123,6 +130,23 @@ export default function SettingsScreen() {
       setSyncing(false);
     }
   }, [applySyncResult]);
+
+  const syncGenres = useCallback(async () => {
+    setGenresSyncing(true);
+    setGenresNote(null);
+    try {
+      const { artists } = await syncArtistGenres(CLIENT_ID, (doneIds, totalIds) =>
+        setGenreProgress({ done: doneIds, total: totalIds }),
+      );
+      setGenresNote(`${artists} artists · genres cached on this device. Re-sync your library first if new tracks show no artists.`);
+      setGenreCount(genreArtistCount());
+    } catch (error) {
+      setGenresNote(error instanceof Error ? error.message : 'Genre sync failed.');
+    } finally {
+      setGenresSyncing(false);
+      setGenreProgress(null);
+    }
+  }, []);
 
   const disconnectSpotify = useCallback(() => {
     Alert.alert(
@@ -318,6 +342,35 @@ export default function SettingsScreen() {
                   <Text style={{ color: t.onAccent, fontWeight: '700' }}>Sync now</Text>
                 )}
               </A11yPressable>
+              <A11yPressable
+                label="Fetch artist genres from Spotify"
+                onPress={syncGenres}
+                disabled={genresSyncing || !CLIENT_ID}
+                style={{
+                  height: target,
+                  paddingHorizontal: spacing.lg,
+                  borderRadius: radius.md,
+                  borderWidth: 1,
+                  borderColor: t.line,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginTop: spacing.sm,
+                  opacity: genresSyncing ? 0.7 : 1,
+                }}
+              >
+                {genresSyncing && genreProgress ? (
+                  <Text style={{ color: t.muted, fontFamily: 'Menlo', fontSize: 11 }}>
+                    GENRES {genreProgress.done}/{genreProgress.total}
+                  </Text>
+                ) : (
+                  <Text style={{ color: t.ink, fontWeight: '600' }}>
+                    Sync genres · {genreCount} cached
+                  </Text>
+                )}
+              </A11yPressable>
+              {genresNote ? (
+                <Text style={{ color: t.faint, fontSize: 11, marginTop: 4 }}>{genresNote}</Text>
+              ) : null}
               <A11yPressable
                 label="Disconnect Spotify"
                 onPress={disconnectSpotify}

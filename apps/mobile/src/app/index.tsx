@@ -79,6 +79,30 @@ export default function DeckScreen() {
             <Ionicons name="albums-outline" size={24} color={t.muted} />
           </A11yPressable>
           <A11yPressable
+            label="Decks"
+            onPress={() => router.push('/decks')}
+            style={{
+              height: target,
+              width: target,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Ionicons name="layers-outline" size={24} color={t.muted} />
+          </A11yPressable>
+          <A11yPressable
+            label="Stats"
+            onPress={() => router.push('/stats')}
+            style={{
+              height: target,
+              width: target,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Ionicons name="stats-chart-outline" size={24} color={t.muted} />
+          </A11yPressable>
+          <A11yPressable
             label={`Streak stamp: ${streak} days. Open the stamp card.`}
             onPress={() => router.push('/streak')}
             style={{

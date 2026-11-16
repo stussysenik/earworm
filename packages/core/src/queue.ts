@@ -61,11 +61,11 @@ export function interleave<T extends { trackId: string }>(items: readonly T[]): 
   return out;
 }
 
-export function orderQueue(
-  cards: readonly QueueCard[],
+export function orderQueue<T extends QueueCard>(
+  cards: readonly T[],
   order: OrderMode,
   random: () => number = Math.random,
-): QueueCard[] {
+): T[] {
   switch (order) {
     case 'due':
       return [...cards].sort((a, b) => a.dueMs - b.dueMs);
@@ -74,7 +74,7 @@ export function orderQueue(
     case 'hardest': {
       // Unproven cards first (null stability), then lowest stability; ties
       // by highest difficulty — the order an FSRS-literal reviewer would pick.
-      const stability = (card: QueueCard) => card.stability ?? -1;
+      const stability = (card: T) => card.stability ?? -1;
       return [...cards].sort(
         (a, b) =>
           stability(a) - stability(b) || (b.difficulty ?? 0) - (a.difficulty ?? 0),

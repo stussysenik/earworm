@@ -1,0 +1,128 @@
+// Decks — a deck is a named preset over the review engine, not a copy of
+// anything. Stored in the decks table; the active one lives in meta.
+import {
+  createDeckRow,
+  deleteDeckRow,
+  getSetting,
+  listDeckRows,
+  listTrackFacets,
+  matchesDeckFilter,
+  setSetting,
+  type DeckFilter,
+} from './db';
+import type { OrderMode } from '@earworm/core';
+import { releaseYear } from './format';
+import { trackMatchesGenre } from './genres';
+
+export const DECK_ACTIVE_KEY = 'activeDeckId';
+
+export type DeckDefaultMode = 'id' | 'lyrics';
+
+export interface Deck {
+  id: string;
+  name: string;
+  filter: DeckFilter;
+  orderMode: OrderMode;
+  defaultMode: DeckDefaultMode;
+  createdAt: string;
+}
+
+const ORDER_MODES: readonly OrderMode[] = ['due', 'random', 'hardest', 'newest'];
+
+function asOrderMode(value: string | undefined): OrderMode {
+  return ORDER_MODES.includes(value as OrderMode) ? (value as OrderMode) : 'due';
+}
+
+function parseDeck(row: ReturnType<typeof listDeckRows>[number]): Deck {
+  let filter: DeckFilter = {};
+  try {
+    const parsed = JSON.parse(row.filter_json);
+    if (parsed && typeof parsed === 'object') filter = parsed as DeckFilter;
+  } catch {
+    // A broken filter row degrades to "everything", never to a crash.
+  }
+  return {
+    id: row.id,
+    name: row.name,
+    filter,
+    orderMode: asOrderMode(row.order_mode),
+    defaultMode: row.default_mode === 'lyrics' ? 'lyrics' : 'id',
+    createdAt: row.created_at,
+  };
+}
+
+export function listDecks(): Deck[] {
+  return listDeckRows().map(parseDeck);
+}
+
+export function createDeck(input: {
+  name: string;
+  filter: DeckFilter;
+  orderMode: OrderMode;
+  defaultMode: DeckDefaultMode;
+}): Deck {
+  const name = input.name.trim();
+  if (!name) throw new Error('Decks need a name.');
+  const row = createDeckRow(name, JSON.stringify(input.filter), input.orderMode, input.defaultMode);
+  return parseDeck(row);
+}
+
+export function removeDeck(id: string): void {
+  deleteDeckRow(id);
+  if (getSetting(DECK_ACTIVE_KEY) === id) setSetting(DECK_ACTIVE_KEY, '');
+}
+
+export function getActiveDeckId(): string | null {
+  const id = getSetting(DECK_ACTIVE_KEY, '');
+  return id ? id : null;
+}
+
+export function getActiveDeck(): Deck | null {
+  const id = getActiveDeckId();
+  if (!id) return null;
+  return listDecks().find((deck) => deck.id === id) ?? null;
+}
+
+// Selecting a deck also applies its order and prompt mode — a deck is an
+// entire preset, not just a filter.
+export function setActiveDeck(id: string | null): void {
+  setSetting(DECK_ACTIVE_KEY, id ?? '');
+  const deck = id ? listDecks().find((entry) => entry.id === id) : null;
+  if (deck) {
+    setSetting('review.order', deck.orderMode);
+    setSetting('review.mode', deck.defaultMode);
+  }
+}
+
+export function countDeckMatches(filter: DeckFilter): number {
+  const genre = filter.genre;
+  const genreMatch = (ids: string[]) => trackMatchesGenre(ids, genre ?? '');
+  return listTrackFacets().filter((row) =>
+    matchesDeckFilter(row, filter, genre ? genreMatch : undefined),
+  ).length;
+}
+
+export function describeDeck(filter: DeckFilter): string {
+  const parts: string[] = [];
+  if (filter.decade !== undefined) parts.push(`${filter.decade}s`);
+  if (filter.releaseFrom !== undefined || filter.releaseTo !== undefined) {
+    parts.push(`${filter.releaseFrom ?? '…'}–${filter.releaseTo ?? '…'}`);
+  }
+  if (filter.genre) parts.push(filter.genre);
+  if (filter.artist) parts.push(`artist: ${filter.artist}`);
+  if (filter.album) parts.push(`album: ${filter.album}`);
+  return parts.length > 0 ? parts.join(' · ') : 'Everything in the library';
+}
+
+export function decadeFacets(): Array<{ decade: number; count: number }> {
+  const counts = new Map<number, number>();
+  for (const row of listTrackFacets()) {
+    const year = releaseYear(row.release_date);
+    if (year === null) continue;
+    const decade = Math.floor(year / 10) * 10;
+    counts.set(decade, (counts.get(decade) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([decade, count]) => ({ decade, count }));
+}

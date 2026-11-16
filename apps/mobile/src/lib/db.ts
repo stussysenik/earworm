@@ -3,11 +3,13 @@ import {
   applyGrade,
   buildSegments,
   createCard,
+  orderQueue,
   parseReviewEvent,
   type Grade,
   type SegmentStrategy,
   type SerializedCard,
 } from '@earworm/core';
+import { releaseYear } from './format';
 
 let instance: SQLiteDatabase | null = null;
 
@@ -64,6 +66,14 @@ CREATE TABLE IF NOT EXISTS previews (
   duration_s INTEGER NOT NULL DEFAULT 0,
   provider TEXT NOT NULL DEFAULT 'deezer',
   resolved_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS decks (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  filter_json TEXT NOT NULL DEFAULT '{}',
+  order_mode TEXT NOT NULL DEFAULT 'due',
+  default_mode TEXT NOT NULL DEFAULT 'id',
+  created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS artist_genres (
   artist_id TEXT PRIMARY KEY,
@@ -170,6 +180,32 @@ export interface DueRow {
   segment_index: number;
   due: string;
   payload: string;
+  release_date: string | null;
+  added_at: string;
+  artist_ids: string;
+}
+
+export interface DeckFilter {
+  artist?: string;
+  album?: string;
+  decade?: number;
+  releaseFrom?: number;
+  releaseTo?: number;
+  genre?: string;
+}
+
+export interface QueueOptions {
+  order?: import('@earworm/core').OrderMode;
+  filter?: DeckFilter | null;
+  genreMatch?: (artistIds: string[]) => boolean;
+}
+
+export interface TrackFacet {
+  track_id: string;
+  artist: string;
+  album: string;
+  release_date: string | null;
+  artist_ids: string;
 }
 
 // Settings stay key/value — one table for goal, strategy, appearance, sync state.
@@ -379,20 +415,91 @@ export function countTotalCards(strategy: SegmentStrategy): number {
   return total;
 }
 
+// One path: widen to all due rows for the strategy, apply the deck filter in
+// JS, order through the core queue rules, slice to the limit. Widening to
+// every due row is right for a 2k-track library — session queues stay small.
 export function getDueCards(
   now: Date,
   strategy: SegmentStrategy,
   limit: number,
+  opts: QueueOptions = {},
 ): DueRow[] {
-  return db().getAllSync<DueRow>(
+  const order = opts.order ?? 'due';
+  const filter = opts.filter ?? null;
+  let rows = db().getAllSync<DueRow>(
     `SELECT c.track_id, t.title, t.artist, t.artwork_url, t.duration_ms, t.album,
-            c.segment_index, c.due, c.payload
+            c.segment_index, c.due, c.payload,
+            t.release_date, t.added_at, t.artist_ids
        FROM fsrs_cards c
        JOIN tracks t ON t.track_id = c.track_id
-      WHERE c.due <= ? ${activeSegmentFilter(strategy)}
-      ORDER BY c.due ASC
-      LIMIT ?`,
-    [now.toISOString(), limit],
+      WHERE c.due <= ? ${activeSegmentFilter(strategy)}`,
+    [now.toISOString()],
+  );
+
+  if (filter) {
+    rows = rows.filter((row) => matchesDeckFilter(row, filter, opts.genreMatch));
+  }
+
+  const queue = rows.map((row) => {
+    const card = parseCardPayload(row.payload);
+    return {
+      trackId: row.track_id,
+      dueMs: new Date(row.due).getTime(),
+      addedAt: row.added_at,
+      stability: card.stability ?? null,
+      difficulty: card.difficulty ?? null,
+      row,
+    };
+  });
+  const ordered = orderQueue(queue, order);
+  return ordered.map((item) => item.row).slice(0, limit);
+}
+
+// Deck predicates — one place, shared by the queue and the deck-builder counts.
+export function matchesDeckFilter(
+  row: {
+    artist: string;
+    album: string;
+    release_date: string | null;
+    artist_ids: string;
+  },
+  filter: DeckFilter,
+  genreMatch?: (artistIds: string[]) => boolean,
+): boolean {
+  if (filter.artist && !row.artist.toLowerCase().includes(filter.artist.trim().toLowerCase())) {
+    return false;
+  }
+  if (filter.album && !row.album.toLowerCase().includes(filter.album.trim().toLowerCase())) {
+    return false;
+  }
+  if (filter.decade !== undefined || filter.releaseFrom !== undefined || filter.releaseTo !== undefined) {
+    const year = releaseYear(row.release_date);
+    if (year === null) return false;
+    if (filter.decade !== undefined && (year < filter.decade || year > filter.decade + 9)) {
+      return false;
+    }
+    if (filter.releaseFrom !== undefined && year < filter.releaseFrom) return false;
+    if (filter.releaseTo !== undefined && year > filter.releaseTo) return false;
+  }
+  if (filter.genre) {
+    if (!genreMatch) return false;
+    return genreMatch(parseArtistIds(row.artist_ids));
+  }
+  return true;
+}
+
+export function parseArtistIds(raw: string | null | undefined): string[] {
+  try {
+    const parsed = JSON.parse(raw ?? '[]');
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function listTrackFacets(): TrackFacet[] {
+  return db().getAllSync<TrackFacet>(
+    'SELECT track_id, artist, album, release_date, artist_ids FROM tracks',
   );
 }
 
@@ -683,4 +790,109 @@ export function listTrackArtistIds(): string[][] {
       return [];
     }
   });
+}
+
+// --- Decks -----------------------------------------------------------------
+
+export interface DeckRow {
+  id: string;
+  name: string;
+  filter_json: string;
+  order_mode: string;
+  default_mode: string;
+  created_at: string;
+}
+
+export function createDeckRow(name: string, filterJson: string, orderMode: string, defaultMode: string): DeckRow {
+  const id = `deck_${Date.now().toString(36)}_${Math.floor(Math.random() * 1e6).toString(36)}`;
+  const createdAt = new Date().toISOString();
+  db().runSync(
+    `INSERT INTO decks (id, name, filter_json, order_mode, default_mode, created_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    [id, name, filterJson, orderMode, defaultMode, createdAt],
+  );
+  return { id, name, filter_json: filterJson, order_mode: orderMode, default_mode: defaultMode, created_at: createdAt };
+}
+
+export function listDeckRows(): DeckRow[] {
+  return db().getAllSync<DeckRow>('SELECT * FROM decks ORDER BY created_at DESC');
+}
+
+export function deleteDeckRow(id: string): void {
+  db().runSync('DELETE FROM decks WHERE id = ?', [id]);
+}
+
+// --- Stats -----------------------------------------------------------------
+
+export function reviewedCardCount(): number {
+  const row = db().getFirstSync<{ n: number }>(
+    `SELECT COUNT(*) AS n FROM fsrs_cards
+      WHERE CAST(json_extract(payload, '$.reps') AS INTEGER) > 0`,
+  );
+  return row?.n ?? 0;
+}
+
+export function retention30d(): { total: number; failed: number } {
+  const row = db().getFirstSync<{ total: number; failed: number }>(
+    `SELECT COUNT(*) AS total,
+            SUM(CASE WHEN grade = 'again' THEN 1 ELSE 0 END) AS failed
+       FROM review_log
+      WHERE graded_at > ?`,
+    [Date.now() - 30 * 86_400_000],
+  );
+  return { total: row?.total ?? 0, failed: row?.failed ?? 0 };
+}
+
+export function weakestCards(limit: number): Array<{
+  track_id: string;
+  title: string;
+  stability: number;
+  difficulty: number;
+  reps: number;
+  lapses: number;
+}> {
+  const rows = db().getAllSync<{ track_id: string; title: string; payload: string }>(
+    `SELECT c.track_id, t.title, c.payload
+       FROM fsrs_cards c JOIN tracks t ON t.track_id = c.track_id`,
+  );
+  return rows
+    .map((row) => ({
+      track_id: row.track_id,
+      title: row.title,
+      card: parseCardPayload(row.payload),
+    }))
+    .map(({ card, ...rest }) => ({
+      ...rest,
+      stability: card.stability ?? 0,
+      difficulty: card.difficulty ?? 0,
+      reps: card.reps ?? 0,
+      lapses: card.lapses ?? 0,
+    }))
+    .sort((a, b) => a.stability - b.stability)
+    .slice(0, limit);
+}
+
+// Same album > same artist > same decade — pure SQL, one pass.
+export function listSimilarTracks(trackId: string, limit = 8): Array<{
+  track_id: string;
+  title: string;
+  artist: string;
+  artwork_url: string | null;
+  sameAlbum: number;
+  sameDecade: number;
+}> {
+  return db().getAllSync(
+    `SELECT t2.track_id, t2.title, t2.artist, t2.artwork_url,
+            CASE WHEN t2.album = t.album AND t.album <> '' THEN 1 ELSE 0 END AS sameAlbum,
+            CASE WHEN substr(t2.release_date, 1, 3) = substr(t.release_date, 1, 3)
+                  AND t.release_date IS NOT NULL THEN 1 ELSE 0 END AS sameDecade
+       FROM tracks t
+       JOIN tracks t2
+         ON t2.track_id <> t.track_id
+        AND (t2.album = t.album OR t2.artist = t.artist OR substr(t2.release_date, 1, 3) = substr(t.release_date, 1, 3))
+      WHERE t.track_id = ? AND t2.unavailable_at IS NULL AND t.release_date IS NOT NULL
+      ORDER BY sameAlbum DESC, t2.added_at DESC
+      LIMIT ?`,
+    [trackId, limit],
+  );
 }
