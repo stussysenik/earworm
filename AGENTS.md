@@ -59,4 +59,10 @@ with generated tones. Never commit `.env.local`.
 - `ios/` and `android/` are generated (CNG). Configure native behaviour in `app.json` / config
   plugins, never by editing those directories.
 - Install Expo packages with `npx expo install`, not raw pnpm add.
+- Keep **at most 2 simulator devices**. Delete extras with `xcrun simctl delete <UDID>`
+  in the same task that created them. Four orphaned sims held 8.7 GB on 2026-11-16;
+  after deletion the OS-update snapshot kept the space from showing as free.
+- Spotify auth and OTA are a **native-only testing exception**. The `earworm://` redirect
+  and `expo-secure-store` have no web equivalent, so web is demo-only. Validate auth and
+  OTA on a device build; a store release is itself native, so end users sign in normally.
 - `JOURNAL.md` is append-only; add entries, never rewrite them.

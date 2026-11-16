@@ -449,3 +449,15 @@ compile: HTTP 200) — none of it has been seen on a phone (Mullvad; CoreDevice
   says which this repo has.
 - Undo: `git revert` this commit; delete the `@senik456/earworm` EAS project
   (dashboard) if abandoned; remove `expo-updates` to fully detach.
+
+## 2026-11-16 — Guardrails: two devices, native-only auth
+
+- Owner directive: cap simulator devices at two; delete extras in the same task.
+  Evidence: four orphaned sims held 8.7 GB; after `xcrun simctl delete` on all
+  four the `Devices` dir was 4.0K but reported free space rose only 14→17 GiB
+  (npm/Metro/node-gyp cache clear included) — the OS-update snapshot pins it.
+- Recorded the native-only testing exception in AGENTS.md: web cannot sign into
+  Spotify (custom `earworm://` redirect + `expo-secure-store`), so auth and OTA
+  are validated on a device build only. A store release is itself native, so
+  end users sign in normally; the build is a local testing cost, not a product gap.
+- Undo: revert this commit.
