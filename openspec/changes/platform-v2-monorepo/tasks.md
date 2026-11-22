@@ -50,10 +50,10 @@
 
 ## 8. Opt-in Turso sync (gated on owner credentials)
 
-- [ ] 8.1 Write a failing test proving no network call when `TURSO_*` is absent
-- [ ] 8.2 Implement explicit `pushSnapshot` and `pullSnapshot` with no scheduler
-- [ ] 8.3 Add Hono sync routes behind the environment-presence check
-- [ ] 8.4 Run the gate green and commit `feat(db): add opt-in turso sync` without provisioning
+- [x] 8.1 Write a failing test proving no network call when `TURSO_*` is absent
+- [x] 8.2 Implement explicit `pushSnapshot` and `pullSnapshot` with no scheduler
+- [x] 8.3 Add Hono sync routes behind the environment-presence check
+- [x] 8.4 Run the gate green and commit `feat(db): add opt-in turso sync` without provisioning
 
 ## 9. Close and verify
 

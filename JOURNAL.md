@@ -897,3 +897,21 @@ compile: HTTP 200) — none of it has been seen on a phone (Mullvad; CoreDevice
   no live I/O". 2 PASS — `pnpm verify` exit 0, 14 turbo tasks plus the policy
   check. Test totals: 53 core, 22 spotify, 15 ui, 3 db, 2 api, 2 web = 97.
 - Undo: revert this commit.
+
+## 2026-11-22 — Opt-in Turso sync shipped dormant
+
+- `packages/db` exports `replicaFromEnv`, `pushSnapshot`, `pullSnapshot` and
+  `syncedTableNames`. No scheduler, no startup call and no network when
+  `TURSO_DATABASE_URL` or `TURSO_AUTH_TOKEN` is absent; a test pins that for
+  each missing combination.
+- `packages/api` mounts `POST /sync/push` behind the same environment check.
+  Without credentials or `EARWORM_DB_PATH` it returns 503 with a stated
+  reason, never a fabricated success.
+- No Turso database was created, no credentials were requested, and no data
+  left the machine. The feature stays dormant until the owner provides both
+  values and explicitly asks to run a sync.
+- Verified 1 PASS — `pnpm --filter @earworm/db test` 6/6 (3 parity/clients, 3
+  sync). 2 PASS — `pnpm --filter @earworm/api test` 3/3. 3 PASS —
+  `pnpm verify` exit 0, 14 turbo tasks plus policy, 14 deterministic test
+  files. Test totals: 53 core, 22 spotify, 15 ui, 6 db, 3 api, 2 web = 101.
+- Undo: revert this commit.

@@ -372,6 +372,9 @@ importers:
 
   packages/api:
     dependencies:
+      '@earworm/db':
+        specifier: workspace:*
+        version: link:../db
       hono:
         specifier: ^4.0.0
         version: 4.13.18
