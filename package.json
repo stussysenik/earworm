@@ -10,9 +10,15 @@
     "structure": "node scripts/check-structure.mjs",
     "dev": "pnpm --filter @earworm/mobile start",
     "dev:mcp": "EXPO_UNSTABLE_MCP_SERVER=1 pnpm --filter @earworm/mobile start",
-    "test": "pnpm -r test",
-    "typecheck": "pnpm -r typecheck",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck",
+    "verify": "turbo run typecheck test build structure",
     "device": "pnpm -C apps/mobile exec expo run:ios --device senik",
     "device:release": "pnpm -C apps/mobile exec expo run:ios --configuration Release --device senik"
+  },
+  "devDependencies": {
+    "turbo": "^2.11.13"
   }
 }

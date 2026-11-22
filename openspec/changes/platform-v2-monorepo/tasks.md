@@ -7,10 +7,10 @@
 
 ## 2. Turborepo pipeline
 
-- [ ] 2.1 Add `turbo.json` v2 tasks: typecheck, test, lint, build, structure, dev (non-cached)
-- [ ] 2.2 Add `packages/config` with a strict tsconfig base and shared ESLint preset, then point packages at it
-- [ ] 2.3 Add `turbo` as a root devDependency and delegate root scripts to it
-- [ ] 2.4 Run the full gate green and commit `chore(monorepo): add turbo pipeline`
+- [x] 2.1 Add `turbo.json` v2 tasks: typecheck, test, lint, build, structure, dev (non-cached)
+- [x] 2.2 Add `packages/config` with a strict tsconfig base and shared ESLint preset, then point packages at it
+- [x] 2.3 Add `turbo` as a root devDependency and delegate root scripts to it
+- [x] 2.4 Run the full gate green and commit `chore(monorepo): add turbo pipeline`
 
 ## 3. Shared data schema
 

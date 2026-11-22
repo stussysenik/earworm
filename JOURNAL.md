@@ -783,3 +783,22 @@ compile: HTTP 200) — none of it has been seen on a phone (Mullvad; CoreDevice
 - Verified 1 PASS — `pnpm structure` exit 0, output "structure PASS — routes,
   names, barrels, fact homes, dependencies". No code or dependency change.
 - Undo: revert this commit and delete the two docs and the script.
+
+## 2026-11-22 — Turborepo pipeline shipped
+
+- `turbo.json` v2 declares typecheck, test, build, lint, structure and dev
+  tasks. Root scripts delegate to turbo; `pnpm verify` is the single gate.
+- `@earworm/config` holds the strict tsconfig base and a typescript-eslint
+  preset. Core, spotify and ui now extend the base; mobile keeps its expo base
+  and its existing strict setting.
+- Installed `turbo@2.11.13` as a root devDependency; lockfile passed the
+  workspace supply-chain policy check (954 entries).
+- Cache bug found and fixed in this slice: turbo's own `.turbo/` logs were
+  inside package inputs, so every run missed. `.turbo` added to `.gitignore`;
+  second run now reports "Cached: 7 cached, 7 total".
+- Verified 1 PASS — `pnpm verify` exit 0, 7 tasks, 89 tests (53 core, 22
+  spotify, 14 ui). 2 PASS — repeat run `Cached: 7 cached, 7 total`. 3 PASS —
+  `tsc --showConfig` in core prints `"strict": true` from the shared base.
+  4 FAIL recorded as baseline, unchanged — `expo lint` still reports 25
+  pre-existing hook errors, so `turbo run lint` is not in the gate.
+- Undo: revert this commit; the lockfile and tsconfig changes revert with it.

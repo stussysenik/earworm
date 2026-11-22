@@ -14,6 +14,7 @@
     "zod": "^3.23.0"
   },
   "devDependencies": {
+    "@earworm/config": "workspace:*",
     "typescript": "~6.0.3",
     "vitest": "^2.0.0"
   }
