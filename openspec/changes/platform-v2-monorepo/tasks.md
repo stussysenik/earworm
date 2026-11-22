@@ -44,9 +44,9 @@
 
 ## 7. Reproducibility
 
-- [ ] 7.1 Document the fixture policy and give each package one committed fixtures directory
-- [ ] 7.2 Make new tests offline and deterministic with injected clocks and no live endpoints
-- [ ] 7.3 Record the gate command, exit code and test counts in the journal and commit `test(monorepo): pin reproducible gate`
+- [x] 7.1 Document the fixture policy and give each package one committed fixtures directory
+- [x] 7.2 Make new tests offline and deterministic with injected clocks and no live endpoints
+- [x] 7.3 Record the gate command, exit code and test counts in the journal and commit `test(monorepo): pin reproducible gate`
 
 ## 8. Opt-in Turso sync (gated on owner credentials)
 

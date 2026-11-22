@@ -881,3 +881,19 @@ compile: HTTP 200) — none of it has been seen on a phone (Mullvad; CoreDevice
   mobile screen changed. 6 PASS — refreshed real-surface screenshot at
   `docs/mocks/2026-11-22-web-surface/shot.png`.
 - Undo: revert this commit; the cached build output stays ignored.
+
+## 2026-11-22 — Reproducible gate shipped
+
+- `docs/test-policy.md` records the offline/clock/randomness rules, the one
+  gate command, red-first evidence, visual proof and the two known baselines.
+- `scripts/check-tests.mjs` fails any test containing `fetch(`, `Date.now()`,
+  bare `new Date()`, `Math.random()` or `setTimeout(`, and asserts the root
+  `verify` script includes the policy check. URL strings in fixtures are fine;
+  only live I/O is banned.
+- The test-reproducibility spec was refined in this change: inputs may be
+  inline, in `src/__fixtures__/` or read from a committed local source such as
+  the SQLite DDL. Current tests need no fixture directory.
+- Verified 1 PASS — `pnpm test:policy` exit 0, "13 deterministic test files,
+  no live I/O". 2 PASS — `pnpm verify` exit 0, 14 turbo tasks plus the policy
+  check. Test totals: 53 core, 22 spotify, 15 ui, 3 db, 2 api, 2 web = 97.
+- Undo: revert this commit.

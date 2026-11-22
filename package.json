@@ -8,13 +8,14 @@
   },
   "scripts": {
     "structure": "node scripts/check-structure.mjs",
+    "test:policy": "node scripts/check-tests.mjs",
     "dev": "pnpm --filter @earworm/mobile start",
     "dev:mcp": "EXPO_UNSTABLE_MCP_SERVER=1 pnpm --filter @earworm/mobile start",
     "build": "turbo run build",
     "lint": "turbo run lint",
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",
-    "verify": "turbo run typecheck test build structure",
+    "verify": "turbo run typecheck test build structure && pnpm test:policy",
     "device": "pnpm -C apps/mobile exec expo run:ios --device senik",
     "device:release": "pnpm -C apps/mobile exec expo run:ios --configuration Release --device senik"
   },

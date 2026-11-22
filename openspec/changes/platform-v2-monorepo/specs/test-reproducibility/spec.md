@@ -16,12 +16,12 @@ Unit tests SHALL be offline and deterministic: no live network, no wall-clock de
 
 ### Requirement: Committed fixtures
 
-Test inputs SHALL live in one committed fixture location per package and SHALL NOT be generated at runtime from live services.
+Test inputs SHALL be committed — inline in the test, in that package's `src/__fixtures__/`, or read from a committed local source file — and SHALL NOT be generated at runtime from live services.
 
 #### Scenario: Fixture source
 
 - **WHEN** a test needs a Spotify track, a schema row or an UnoCSS theme sample
-- **THEN** it reads a checked-in fixture rather than calling an API
+- **THEN** it reads committed data rather than calling an API
 
 #### Scenario: Fixture drift
 
