@@ -2,17 +2,17 @@
 
 ### Requirement: Fixed folder roles
 
-Every workspace SHALL follow fixed folder roles: `app/` contains only framework route files, `src/components/` contains rendered pieces, `src/lib/` contains pure logic, and tests sit beside the file they test.
+Every workspace SHALL follow fixed folder roles: `app/` contains only framework route files, `src/components/` contains rendered pieces, `src/lib/` contains pure logic, and each package keeps its tests in one `src/__tests__/` directory.
 
 #### Scenario: Route folder stays pure
 
-- **WHEN** `scripts/check-structure.mjs` scans `apps/*/app`
-- **THEN** every file is a framework route file (`page`, `layout`, `loading`, `error`, `route`, `template`, `default`) and no component or utility file is present
+- **WHEN** `scripts/check-structure.mjs` scans `apps/*/app` and `apps/*/src/app`
+- **THEN** no test file, barrel or `components/`, `lib/`, `hooks/` directory is present and only route groups and dynamic segments are allowed as subdirectories
 
-#### Scenario: Colocated tests
+#### Scenario: One test home per package
 
-- **WHEN** a source file has a test
-- **THEN** the test is named `<file>.test.ts` or `<file>.test.tsx` in the same directory
+- **WHEN** a package has tests
+- **THEN** they live in `src/__tests__/` named after the source file as `<file>.test.ts`
 
 ### Requirement: Naming and export discipline
 

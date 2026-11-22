@@ -1,9 +1,9 @@
 ## 1. Records and contracts
 
-- [ ] 1.1 Commit the planning record: OpenSpec artifacts, spec, plan, prototype audit, journal entry and ledger section
-- [ ] 1.2 Write `docs/file-structure.md` and `docs/interaction-foundation.md` from their capability specs
-- [ ] 1.3 Add `scripts/check-structure.mjs` checking folder roles, kebab-case names, export-only barrels and duplicate fact files
-- [ ] 1.4 Run the structure check green and commit `chore(structure): enforce layout contract`
+- [x] 1.1 Commit the planning record: OpenSpec artifacts, spec, plan, prototype audit, journal entry and ledger section
+- [x] 1.2 Write `docs/file-structure.md` and `docs/interaction-foundation.md` from their capability specs
+- [x] 1.3 Add `scripts/check-structure.mjs` checking folder roles, kebab-case names, export-only barrels and duplicate fact files
+- [x] 1.4 Run the structure check green and commit `chore(structure): enforce layout contract`
 
 ## 2. Turborepo pipeline
 

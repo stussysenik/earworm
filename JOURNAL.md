@@ -767,3 +767,19 @@ compile: HTTP 200) — none of it has been seen on a phone (Mullvad; CoreDevice
 - No code, dependency install or cloud job in this step. No push — the owner's
   publishing gate still applies.
 - Undo: remove the OpenSpec change and the generated tool command/skill dirs.
+
+## 2026-11-22 — Structure and interaction contracts shipped
+
+- `docs/file-structure.md` names folder roles, kebab-case source names,
+  export-only barrels and one home per fact. `docs/interaction-foundation.md`
+  narrows IXDF fundamentals to nine testable rules plus a copy contract.
+- `scripts/check-structure.mjs` enforces route-folder purity, naming in new
+  workspaces, export-only barrels, canonical fact paths and the forbidden
+  prototype dependencies. Existing `apps/mobile` PascalCase filenames are a
+  recorded exception in the doc, not a change to shipped screens.
+- The disciplined-structure spec was updated in this change so its test-home
+  scenario matches the repo's existing `src/__tests__/` convention. No source
+  test was moved.
+- Verified 1 PASS — `pnpm structure` exit 0, output "structure PASS — routes,
+  names, barrels, fact homes, dependencies". No code or dependency change.
+- Undo: revert this commit and delete the two docs and the script.
