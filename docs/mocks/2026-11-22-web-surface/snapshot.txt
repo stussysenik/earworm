@@ -1,0 +1,10 @@
+uid=1_0 RootWebArea "earworm" url="http://127.0.0.1:3100/"
+  uid=1_1 main
+    uid=1_2 heading "earworm" level="1"
+    uid=1_3 "Aural memory trainer"
+    uid=1_4 region "Service status"
+      uid=1_5 heading "Service status" level="2"
+      uid=1_6 paragraph live="polite" relevant="additions text"
+        uid=1_7 "earworm ok"
+      uid=1_8 button "Check again"
+  uid=1_9 alert atomic live="assertive" relevant="additions text"

@@ -28,12 +28,12 @@
 
 ## 5. Next.js web surface
 
-- [ ] 5.1 Scaffold `apps/web` with Next App Router, React 19 and workspace dependencies
-- [ ] 5.2 Wire UnoCSS through `@unocss/postcss` with `uno.config.ts` scanning `./app/**/*.{ts,tsx}`
-- [ ] 5.3 Mount the Hono app at `app/api/[[...route]]/route.ts` using `handle` from `@hono/vercel`
-- [ ] 5.4 Build green and curl `/api/health` from the running app to prove the mount
-- [ ] 5.5 Apply the interaction foundation to the first page: visible focus, keyboard reach, 44px targets, reduced motion and honest loading/empty/error states
-- [ ] 5.6 Capture a real browser screenshot and commit `feat(web): scaffold next app with uno and hono`
+- [x] 5.1 Scaffold `apps/web` with Next App Router, React 19 and workspace dependencies
+- [x] 5.2 Wire UnoCSS through `@unocss/postcss` with `uno.config.ts` scanning `./app/**/*.{ts,tsx}`
+- [x] 5.3 Mount the Hono app at `app/api/[[...route]]/route.ts` using `handle` from `@hono/vercel`
+- [x] 5.4 Build green and curl `/api/health` from the running app to prove the mount
+- [x] 5.5 Apply the interaction foundation to the first page: visible focus, keyboard reach, 44px targets, reduced motion and honest loading/empty/error states
+- [x] 5.6 Capture a real browser screenshot and commit `feat(web): scaffold next app with uno and hono`
 
 ## 6. Cross-platform tokens
 

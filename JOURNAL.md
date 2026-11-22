@@ -834,3 +834,28 @@ compile: HTTP 200) — none of it has been seen on a phone (Mullvad; CoreDevice
 - Verified 1 PASS — `pnpm verify` exit 0, 11 tasks, 94 tests (53 core, 22
   spotify, 14 ui, 3 db, 2 api). No mobile file changed in this slice.
 - Undo: revert this commit.
+
+## 2026-11-22 — Next.js web surface shipped
+
+- `apps/web` is a Next 16.4.6 / React 19 App Router app with UnoCSS through
+  `@unocss/postcss`, a Hono catch-all mount and one honest health panel.
+  Versions were read from the registry before install, not recalled.
+- Bug found by live verification: the catch-all passed `/api/health` to Hono,
+  whose app only knows `/health`, so the first curl returned 404. Fixed with a
+  `basePath('/api')` wrapper in the route file and pinned by an in-process test
+  that asserts 200 under the prefix and 404 without it. Red/green: the earlier
+  curl proved the bug; the new test passes 2/2.
+- Vitest initially loaded the Next PostCSS config and failed with
+  `req(...) is not a function`; `apps/web/vitest.config.ts` now supplies an
+  empty PostCSS plugin list, so the mount test runs in plain Node.
+- Interaction foundation applied to the first surface: five explicit states,
+  `aria-live` status, labelled region, native button with 44px target, visible
+  focus ring from `currentColor` and a reduced-motion block. No colour literal
+  outside the token module.
+- Verified 1 PASS — `pnpm --filter @earworm/web build` exit 0. 2 PASS — live
+  `curl /api/health` returned `{"status":"ok","service":"earworm"}` and `/`
+  returned 200. 3 PASS — `pnpm --filter @earworm/web test` 2/2. 4 PASS —
+  `pnpm verify` exit 0, 14 tasks, 96 tests. 5 PASS — real browser screenshot
+  and a11y snapshot at `docs/mocks/2026-11-22-web-surface/`; the snapshot
+  shows `region "Service status"`, `live="polite"` and `button "Check again"`.
+- Undo: revert this commit and delete the screenshot folder.

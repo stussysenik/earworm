@@ -1,0 +1,3 @@
+module.exports=[18622,(a,b,c)=>{b.exports=a.x("next/dist/compiled/next-server/app-page-turbo.runtime.prod.js",()=>require("next/dist/compiled/next-server/app-page-turbo.runtime.prod.js"))},28992,a=>{"use strict";var b=a.i(80329);a.s(["default",0,function({children:a}){return(0,b.jsx)("html",{lang:"en",children:(0,b.jsx)("body",{children:a})})},"metadata",0,{title:"earworm",description:"Aural memory trainer"}])},44665,function(a){a.n(a.i(28992))},9596,(a,b,c)=>{"use strict";b.exports=a.r(18622)},80329,(a,b,c)=>{"use strict";b.exports=a.r(9596).vendored["react-rsc"].ReactJsxRuntime}];
+
+//# sourceMappingURL=%5Broot-of-the-server%5D__08y7px44zak-a._.js.map
