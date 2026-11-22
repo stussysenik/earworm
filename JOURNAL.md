@@ -713,3 +713,57 @@ compile: HTTP 200) — none of it has been seen on a phone (Mullvad; CoreDevice
   to origin/main.
 - Undo: revert those three commits. The READMEs are views; this journal is the
   record and stays.
+
+## 2026-11-22 — Platform v2 direction, plan and prototype audit
+
+- Owner asked to pull the global rules (pulled, already current at `21ddc27`),
+  then centralise the product in `~/Desktop/earworm` with Next.js, Expo,
+  Tamagui, Hono, Turborepo, Drizzle, Turso and UnoCSS. Three old repo URLs were
+  given; two are unique. No code from them migrated.
+- Read-only shallow-clone audit at `docs/research/2026-11-22-old-repos-audit.md`.
+  `spotify-music-memorizer` is a Next 15 / Tailwind / Zustand web prototype of
+  the same product; `spotify-lyrics-game` is a SvelteKit + UnoCSS + XState
+  scaffold with no feature source at its only commit. earworm already holds the
+  consolidated implementation, so those repos stay references.
+- Spec `docs/specs/SPEC-platform-v2.md` and plan
+  `docs/superpowers/plans/2026-11-22-scalable-monorepo.md` written, with seven
+  slices and a token/source-of-truth contract. No implementation in this step.
+- Supersession, dated: `CAPABILITY-MAP.md` "Turborepo deferred until builds
+  hurt" and "Web target deferred"; `SPEC-scaffold.md` "no Turborepo yet" and
+  "plain StyleSheet — no UI kit"; `tasks/todo.md` "Cross-device sync / Turso
+  (local-first until the owner asks)". All four were owner decisions in this
+  turn, not drift. V1 behaviour and the mobile screens are unchanged.
+- Library facts checked against docs: Turborepo v2 `turbo.json` schema, Tamagui
+  `withTamagui` (Metro) and `@tamagui/next-plugin`, Drizzle libSQL driver (local
+  file or remote URL), UnoCSS `@unocss/postcss` for Next, Hono `@hono/vercel`
+  `handle()` (`hono/vercel` is deprecated).
+- Decision — Turso is an opt-in replica, not a rewrite: local SQLite stays the
+  source of truth and no background sync runs. Decision — mobile screens keep
+  their current styling this slice; Tamagui is introduced in `packages/ui` and
+  the new web app, so no visual gate is forced on the shipped app.
+- Decision — reference only for the three old repos; a later slice may port
+  distinct ideas after a diff against `packages/core`, but no prototype code
+  enters the workspace with a different stack.
+- No commit, no push, no dependency install, no code change in this step. The
+  owner's publishing gate still applies to the first implementation commit.
+- Undo: delete the three new docs files and revert the ledger/supersession marks.
+
+## 2026-11-22 — OpenSpec is canonical, with structure, IXDF and reproducibility
+
+- Owner added three requirements: opinionated disciplined file structure, an
+  IXDF interaction foundation, and testing for reproducibility. All three are
+  first-class capabilities in the change, not prose in a README.
+- Initialised OpenSpec 1.4.1 with `opencode,claude,gemini` integrations. Root
+  `AGENTS.md` verified byte-identical before and after (backup in the approved
+  temp dir). `openspec init` created `.opencode/`, `.claude/`, `.gemini/` command
+  and skill files only; no existing file was overwritten.
+- Created change `openspec/changes/platform-v2-monorepo/` with proposal, design,
+  nine capability specs (each with WHEN/THEN scenarios) and a nine-group task
+  ledger. `openspec validate` → "Change 'platform-v2-monorepo' is valid";
+  `openspec status` → 4/4 artifacts complete.
+- The two earlier planning documents now carry a header pointing at OpenSpec as
+  the canonical executable record. They are the decision trail, not a second
+  source of requirements.
+- No code, dependency install or cloud job in this step. No push — the owner's
+  publishing gate still applies.
+- Undo: remove the OpenSpec change and the generated tool command/skill dirs.

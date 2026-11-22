@@ -4,6 +4,25 @@ Owner asks (2026-11-16, newest first). Horizon: long-term build, done in
 verified slices. Anything marked (needs phone) is blocked until the phone is
 back on the Mac's Wi-Fi — it is currently `unavailable`.
 
+## Platform v2 — scalable monorepo (2026-11-22) — plan: docs/superpowers/plans/2026-11-22-scalable-monorepo.md
+
+Owner directive: centralise everything in earworm with Next.js, Expo, Tamagui,
+Hono, Turborepo, Drizzle, Turso and UnoCSS. Spec:
+`docs/specs/SPEC-platform-v2.md`. Audit:
+`docs/research/2026-11-22-old-repos-audit.md`. Nothing implemented yet — this
+is the check-in gate before code.
+
+- [ ] 1 — Turborepo pipeline + `@earworm/config` (typecheck/test/lint/build/dev tasks)
+- [ ] 2 — `packages/db`: shared Drizzle schema + local and remote libSQL clients
+- [ ] 3 — `packages/api`: Hono app with a real `GET /health` route
+- [ ] 4 — `apps/web`: Next.js + UnoCSS + Tamagui + Hono mount at `/api/[[...route]]`
+- [ ] 5 — `packages/ui`: Tamagui config + UnoCSS theme derived from the same tokens
+- [ ] 6 — opt-in Turso push/pull — GATED on owner credentials, no auto-sync
+- [ ] 7 — docs, supersession marks, full gate + visual proof, commit on yes only
+
+Explicitly out for this slice: restyling existing mobile screens, migrating code
+from the old repos, provisioning Turso, EAS build/submit.
+
 ## Deck-first production build (2026-11-16) — plan: docs/superpowers/plans/2026-11-16-deck-first-production.md
 
 Owner approved the 16-screen mock and said "build this to production". Seven slices, each verified before the next:
@@ -158,5 +177,5 @@ No schema migration: deck source and lyric rung are derived from existing rows. 
 
 ## Explicitly out
 - In-app YouTube embed (impossible for this client class; see JOURNAL 2026-11-16)
-- Cross-device sync / Turso (local-first until the owner asks)
+- Cross-device sync / Turso (local-first until the owner asks) — SUPERSEDED 2026-11-22: owner asked; opt-in replica in platform v2, see top section
 - FSRS rework (packages/core already implements it)
