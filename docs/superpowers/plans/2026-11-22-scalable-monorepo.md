@@ -1,7 +1,8 @@
 # Scalable monorepo (platform-v2) Implementation Plan
 
 > Historical trace only. The canonical, executable record is the OpenSpec
-> change `openspec/changes/platform-v2-monorepo/` (proposal, design, nine
+> archived change `openspec/changes/archive/2026-11-22-platform-v2-monorepo/`
+> (proposal, design, nine
 > capability specs, tasks). Keep this file for the decision trail; implement
 > from OpenSpec.
 

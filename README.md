@@ -21,7 +21,8 @@ reference material only (`docs/research/2026-11-22-old-repos-audit.md`).
 The workspace contract lives in `docs/file-structure.md`, the interaction rules
 in `docs/interaction-foundation.md`, and the reproducibility rules in
 `docs/test-policy.md`. Requirements and task ledger:
-`openspec/changes/platform-v2-monorepo/`.
+`openspec/specs/` (nine capabilities; the decision trail is in
+`openspec/changes/archive/2026-11-22-platform-v2-monorepo/`).
 
 ## The shortest path to the thing on your phone
 

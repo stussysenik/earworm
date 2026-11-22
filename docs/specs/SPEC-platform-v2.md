@@ -1,7 +1,7 @@
 # Spec: ear·worm — `platform-v2` · V2
 
 > House-format summary. The canonical, testable requirement set is the OpenSpec
-> change `openspec/changes/platform-v2-monorepo/specs/` — nine capabilities,
+> main specs `openspec/specs/` — nine capabilities,
 > each with WHEN/THEN scenarios. This file carries the repo's spec convention;
 > OpenSpec carries the executable contract.
 

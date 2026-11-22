@@ -26,4 +26,4 @@ A string is a noun, a value, or a command of at most two words. No second person
 
 ## Verification
 
-Each rule maps to a scenario in `openspec/changes/platform-v2-monorepo/specs/interaction-foundation/spec.md`. The web app's first page is the proof surface: a real browser screenshot and a keyboard pass ship with the slice. An untested rule is a note, not a guarantee.
+Each rule maps to a scenario in `openspec/specs/interaction-foundation/spec.md`. The web app's first page is the proof surface: a real browser screenshot and a keyboard pass ship with the slice. An untested rule is a note, not a guarantee.

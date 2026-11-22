@@ -937,3 +937,20 @@ compile: HTTP 200) — none of it has been seen on a phone (Mullvad; CoreDevice
 - No push. The owner's publishing gate still applies; the local commits are
   the saved work until an explicit yes arrives.
 - Undo: revert the close-out commit; the implementation commits stay.
+
+## 2026-11-22 — OpenSpec change archived, specs promoted
+
+- `openspec archive platform-v2-monorepo --yes` moved the change to
+  `openspec/changes/archive/2026-11-22-platform-v2-monorepo/` and promoted its
+  nine delta specs into `openspec/specs/`: +28 requirements, ~0 modified,
+  -0 removed. No active changes remain.
+- Pointers in README, the capability map, the house spec, the file-structure
+  and interaction docs, and the historical plan now name `openspec/specs/` as
+  the requirement home and the archive as the decision trail.
+- Verdict 1 PASS — `openspec validate --all` reports 9 passed, 0 failed.
+  2 PASS — `openspec list --specs` lists nine capabilities with 28 total
+  requirements. 3 PASS — `pnpm verify` exit 0 after the archive. 4 PASS —
+  all 37 OpenSpec tasks are checked in the archived ledger.
+- Still not pushed. Every commit from this session is local on `main`; the
+  owner's publishing gate needs an explicit yes before `git push`.
+- Undo: unarchive the change directory and revert this commit.

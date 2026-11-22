@@ -34,7 +34,7 @@ Route groups `(name)` and dynamic segments `[param]` are the only allowed subdir
 | DDL creation authority | `apps/mobile/src/lib/db.ts` |
 | mobile schema import path | `apps/mobile/src/lib/schema.ts` (re-export view) |
 | interaction contract | `docs/interaction-foundation.md` |
-| requirement contract | `openspec/changes/platform-v2-monorepo/` |
+| requirement contract | `openspec/specs/` |
 
 A second definition file for any of these fails the check. Views may point at a fact; they may not restate it.
 

@@ -60,4 +60,4 @@
 - [x] 9.1 Update `README.md` and mark superseded lines in `CAPABILITY-MAP.md` and the ledger
 - [x] 9.2 Run the full gate plus structure check plus visual proof and write a numbered verdict
 - [x] 9.3 Commit `docs(record): platform v2 layout`; push only with explicit owner yes
-- [ ] 9.4 Validate the OpenSpec change and archive it after implementation is complete
+- [x] 9.4 Validate the OpenSpec change and archive it after implementation is complete
