@@ -12,13 +12,13 @@ Hono, Turborepo, Drizzle, Turso and UnoCSS. Spec:
 `docs/research/2026-11-22-old-repos-audit.md`. Nothing implemented yet — this
 is the check-in gate before code.
 
-- [ ] 1 — Turborepo pipeline + `@earworm/config` (typecheck/test/lint/build/dev tasks)
-- [ ] 2 — `packages/db`: shared Drizzle schema + local and remote libSQL clients
-- [ ] 3 — `packages/api`: Hono app with a real `GET /health` route
-- [ ] 4 — `apps/web`: Next.js + UnoCSS + Tamagui + Hono mount at `/api/[[...route]]`
-- [ ] 5 — `packages/ui`: Tamagui config + UnoCSS theme derived from the same tokens
-- [ ] 6 — opt-in Turso push/pull — GATED on owner credentials, no auto-sync
-- [ ] 7 — docs, supersession marks, full gate + visual proof, commit on yes only
+- [x] 1 — Turborepo pipeline + `@earworm/config` (typecheck/test/lint/build/dev tasks)
+- [x] 2 — `packages/db`: shared Drizzle schema + local and remote libSQL clients
+- [x] 3 — `packages/api`: Hono app with a real `GET /health` route
+- [x] 4 — `apps/web`: Next.js + UnoCSS + Tamagui + Hono mount at `/api/[[...route]]`
+- [x] 5 — `packages/ui`: Tamagui config + UnoCSS theme derived from the same tokens
+- [x] 6 — opt-in Turso push/pull — shipped dormant, no credentials, no auto-sync
+- [x] 7 — docs, supersession marks, full gate + visual proof, commits local — push still needs owner yes
 
 Explicitly out for this slice: restyling existing mobile screens, migrating code
 from the old repos, provisioning Turso, EAS build/submit.

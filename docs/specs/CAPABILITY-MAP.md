@@ -1,7 +1,7 @@
 # Capability Map: ear·worm V1 (personal, local-first)
 <!-- approved 2026-11-15 · governing prompt: implicit state machines, elevate UX/DX/AX, without breaking anything · status: APPROVED BY OWNER (2026-11-15) -->
 
-Monorepo: pnpm workspaces (Turborepo deferred until builds hurt). Private repo, nothing published. V2+ (multiplayer, game mode, accounts) arrive as new apps — never a refactor of V1.
+Monorepo: pnpm workspaces (Turborepo deferred until builds hurt — **SUPERSEDED 2026-11-22**: Turborepo now orchestrates the workspace; web target and a Tamagui/UnoCSS token layer are also in scope, see `openspec/changes/platform-v2-monorepo/`). Private repo, nothing published. V2+ (multiplayer, game mode, accounts) arrive as new apps — never a refactor of V1.
 
 | id | Where | Responsibility | Depends on |
 |---|---|---|---|

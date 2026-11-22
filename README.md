@@ -4,9 +4,24 @@ Spotify-based aural memory trainer. Hear a 15-second window, guess the song,
 grade recall (FSRS keeps the schedule), review daily. Songs only — no account
 holds your password, no server holds your data. Everything lives on the device.
 
-Monorepo (`pnpm`): `apps/mobile` (Expo SDK 58 / RN 0.88 / expo-router),
-`packages/core` (FSRS + queue rules), `packages/spotify` (PKCE Web API),
-`packages/ui` (shared tokens).
+Turborepo + pnpm monorepo. Everything lives here; the old prototype repos are
+reference material only (`docs/research/2026-11-22-old-repos-audit.md`).
+
+| workspace | role |
+| --- | --- |
+| `apps/mobile` | Expo SDK 58 / RN 0.88 / expo-router — iOS and Android |
+| `apps/web` | Next.js App Router — web surface, UnoCSS + Tamagui, Hono mounted at `/api` |
+| `packages/core` | FSRS, queue rules, zod schemas — pure TS |
+| `packages/spotify` | PKCE OAuth and Web API |
+| `packages/ui` | canonical tokens, Tamagui config, UnoCSS theme |
+| `packages/db` | Drizzle schema shared with the mobile DDL, libSQL clients, dormant Turso sync |
+| `packages/api` | one Hono app — `/health`, credential-gated `/sync/push` |
+| `packages/config` | shared strict tsconfig and ESLint preset |
+
+The workspace contract lives in `docs/file-structure.md`, the interaction rules
+in `docs/interaction-foundation.md`, and the reproducibility rules in
+`docs/test-policy.md`. Requirements and task ledger:
+`openspec/changes/platform-v2-monorepo/`.
 
 ## The shortest path to the thing on your phone
 
@@ -83,9 +98,17 @@ reopen the app; it fetches the current bundle on launch.
 ## Daily gates
 
 ```bash
-pnpm typecheck                  # strict tsc everywhere — required before you call anything done
-pnpm test                       # vitest: core (FSRS/queue/lyrics) + spotify
+pnpm verify                     # single gate: typecheck + test + build + structure + test policy
+pnpm typecheck                  # strict tsc everywhere
+pnpm test                       # vitest: core, spotify, ui, db, api, web
+pnpm --filter @earworm/web dev  # Next.js on localhost:3000
+pnpm structure                  # folder roles, naming, barrels, fact homes
+pnpm test:policy                # no live I/O, wall clock or randomness in tests
 ```
+
+Turso sync is dormant. It does nothing without `TURSO_DATABASE_URL`,
+`TURSO_AUTH_TOKEN` and `EARWORM_DB_PATH`; no database is provisioned by this
+repo and no data leaves the device unless a sync is explicitly called.
 
 `cd apps/mobile && npx expo-doctor` after dependency changes.
 

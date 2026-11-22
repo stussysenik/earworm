@@ -915,3 +915,25 @@ compile: HTTP 200) — none of it has been seen on a phone (Mullvad; CoreDevice
   `pnpm verify` exit 0, 14 turbo tasks plus policy, 14 deterministic test
   files. Test totals: 53 core, 22 spotify, 15 ui, 6 db, 3 api, 2 web = 101.
 - Undo: revert this commit.
+
+## 2026-11-22 — Platform v2 closed out, local commits only
+
+- README now documents the eight workspaces, the three contract docs and the
+  one gate. `CAPABILITY-MAP.md` carries a supersession mark, not a deletion.
+  The ledger marks all platform-v2 slices done except the archive step.
+- Verdict 1 PASS — `pnpm verify` exit 0, 14 turbo tasks all cached on the
+  repeat, then `test-policy PASS — 14 deterministic test files, no live I/O`.
+  2 PASS — `openspec validate platform-v2-monorepo` reports valid; status
+  4/4 artifacts complete. 3 PASS — `pnpm structure` included in the gate.
+  4 PASS — real-surface screenshot and a11y snapshot at
+  `docs/mocks/2026-11-22-web-surface/`. 5 FAIL recorded as unchanged baseline
+  — `expo lint` 25 errors / 35 warnings; expo-web wasm bundle. 6 PASS —
+  `git diff --name-only -- apps/mobile` empty across the token slice, so the
+  shipped mobile UI was not restyled.
+- Commits this session: `d7364bf` plan, `8f7be84` structure, `9dac166`
+  pipeline, `4c10b10` schema, `cbb325b` api, `1530b53` web, `4d404a0` and
+  `ff4aff2` build-output housekeeping, `4bdf57a` tokens, `ce0bd58` test policy,
+  `d098f5c` sync, plus this close-out.
+- No push. The owner's publishing gate still applies; the local commits are
+  the saved work until an explicit yes arrives.
+- Undo: revert the close-out commit; the implementation commits stay.
