@@ -1,4 +1,5 @@
 export { contrastRatio, luminance } from './contrast';
+export { unoTheme } from './uno-theme';
 export {
   fontFamily,
   LAYOUT,

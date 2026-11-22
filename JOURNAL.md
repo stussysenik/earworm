@@ -859,3 +859,25 @@ compile: HTTP 200) — none of it has been seen on a phone (Mullvad; CoreDevice
   and a11y snapshot at `docs/mocks/2026-11-22-web-surface/`; the snapshot
   shows `region "Service status"`, `live="polite"` and `button "Check again"`.
 - Undo: revert this commit and delete the screenshot folder.
+
+## 2026-11-22 — Shared Tamagui and UnoCSS tokens shipped
+
+- `packages/ui/src/uno-theme.ts` derives light and dark colour maps from
+  `tokens.ts`; `uno.config.ts` consumes the light map. A parity test asserts
+  every role matches in both appearances.
+- `packages/ui/tamagui.config.ts` adds our colour, space, size and radius roles
+  to `defaultConfig` and augments `TamaguiCustomConfig`. `apps/web` wraps its
+  tree in `TamaguiProvider`. Mobile screens were not touched.
+- Two build errors found and fixed here: `TamaguiProvider` needs an explicit
+  `defaultTheme`, and a token named `radius.none` is a reserved CSS keyword, so
+  the derived name is `zero` (the canonical `RADII.none` is unchanged).
+- Build housekeeping: `.next/` and `*.tsbuildinfo` were accidentally tracked in
+  earlier commits; both are now ignored and removed from the index in
+  `chore(web): ignore next output` and `chore(web): ignore build info`.
+- Verified 1 PASS — `pnpm --filter @earworm/ui test` 15/15 (14 contrast + 1
+  parity). 2 PASS — ui and web typecheck clean. 3 PASS —
+  `pnpm --filter @earworm/web build` exit 0. 4 PASS — `pnpm verify` exit 0,
+  14 tasks. 5 PASS — `git diff --name-only -- apps/mobile` empty, proving no
+  mobile screen changed. 6 PASS — refreshed real-surface screenshot at
+  `docs/mocks/2026-11-22-web-surface/shot.png`.
+- Undo: revert this commit; the cached build output stays ignored.

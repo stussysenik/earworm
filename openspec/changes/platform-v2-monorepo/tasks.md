@@ -37,10 +37,10 @@
 
 ## 6. Cross-platform tokens
 
-- [ ] 6.1 Write a failing test asserting `unoTheme` equals the token roles in both appearances
-- [ ] 6.2 Create `tamagui.config.ts` from `defaultConfig` with token overrides and `TamaguiCustomConfig`
-- [ ] 6.3 Create `src/uno-theme.ts` from the same roles and wrap `apps/web` in `TamaguiProvider`
-- [ ] 6.4 Prove no mobile screen changed, run the gate green and commit `feat(ui): share tamagui and uno tokens`
+- [x] 6.1 Write a failing test asserting `unoTheme` equals the token roles in both appearances
+- [x] 6.2 Create `tamagui.config.ts` from `defaultConfig` with token overrides and `TamaguiCustomConfig`
+- [x] 6.3 Create `src/uno-theme.ts` from the same roles and wrap `apps/web` in `TamaguiProvider`
+- [x] 6.4 Prove no mobile screen changed, run the gate green and commit `feat(ui): share tamagui and uno tokens`
 
 ## 7. Reproducibility
 
