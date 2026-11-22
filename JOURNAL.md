@@ -802,3 +802,25 @@ compile: HTTP 200) — none of it has been seen on a phone (Mullvad; CoreDevice
   4 FAIL recorded as baseline, unchanged — `expo lint` still reports 25
   pre-existing hook errors, so `turbo run lint` is not in the gate.
 - Undo: revert this commit; the lockfile and tsconfig changes revert with it.
+
+## 2026-11-22 — Shared Drizzle schema shipped
+
+- `packages/db` now owns all 11 table definitions from the mobile DDL and
+  exports `createLocalClient` / `createRemoteClient` over `@libsql/client`.
+  `apps/mobile/src/lib/schema.ts` is a re-export view, so existing relative
+  imports keep working and there is one definition of each table.
+- Real drift found by the new parity test: the DDL has 11 tables while the old
+  Drizzle mirror had 7 (missing `meta`, `review_log`, `decks`, `artist_genres`),
+  and `previews.flagged` existed in the DDL but not in the mirror. All are now
+  present. No DDL, migration or mobile query was rewritten.
+- Red/green proof: removing `previews.flagged` made
+  `pnpm --filter @earworm/db test` fail 1/3 with the column diff; restoring it
+  made 3/3 pass. The test reads the local DDL source and compares both
+  directions, so it fails on future drift.
+- Verified 1 PASS — `pnpm verify` exit 0, 9 tasks, 92 tests (53 core, 22
+  spotify, 14 ui, 3 db). 2 FAIL recorded as baseline, unchanged —
+  `pnpm --filter @earworm/mobile lint` still reports 25 errors / 35 warnings,
+  identical to the pre-slice count.
+- OpenSpec `shared-data-schema` spec updated in this change: the canonical
+  comparison is the DDL in `lib/db.ts`, not the now-re-exported mobile file.
+- Undo: revert this commit; the lockfile link to `@earworm/db` reverts with it.

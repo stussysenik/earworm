@@ -14,10 +14,10 @@
 
 ## 3. Shared data schema
 
-- [ ] 3.1 Read the existing mobile schema and write a failing column-parity test in `packages/db`
-- [ ] 3.2 Define Drizzle tables matching those columns with no mobile query rewritten
-- [ ] 3.3 Add `createLocalClient` and `createRemoteClient` factories with tests
-- [ ] 3.4 Run the gate green and commit `feat(db): share drizzle schema`
+- [x] 3.1 Read the existing mobile schema and write a failing column-parity test in `packages/db`
+- [x] 3.2 Define Drizzle tables matching those columns with no mobile query rewritten
+- [x] 3.3 Add `createLocalClient` and `createRemoteClient` factories with tests
+- [x] 3.4 Run the gate green and commit `feat(db): share drizzle schema`
 
 ## 4. Hono API
 

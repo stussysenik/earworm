@@ -4,6 +4,7 @@
   "main": "expo-router/entry",
   "dependencies": {
     "@earworm/core": "workspace:*",
+    "@earworm/db": "workspace:*",
     "@earworm/spotify": "workspace:*",
     "@earworm/ui": "workspace:*",
     "@expo/ui": "~58.0.28",

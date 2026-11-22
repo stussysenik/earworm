@@ -30,8 +30,9 @@ Route groups `(name)` and dynamic segments `[param]` are the only allowed subdir
 | colour and spacing tokens | `packages/ui/src/tokens.ts` |
 | Tamagui config | `packages/ui/tamagui.config.ts` |
 | UnoCSS theme | `packages/ui/src/uno-theme.ts` |
-| database schema | `packages/db/src/schema.ts` (mirror of the mobile tables) |
-| mobile schema source of truth | `apps/mobile/src/lib/schema.ts` |
+| shared table definitions | `packages/db/src/schema.ts` |
+| DDL creation authority | `apps/mobile/src/lib/db.ts` |
+| mobile schema import path | `apps/mobile/src/lib/schema.ts` (re-export view) |
 | interaction contract | `docs/interaction-foundation.md` |
 | requirement contract | `openspec/changes/platform-v2-monorepo/` |
 
