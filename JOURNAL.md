@@ -824,3 +824,13 @@ compile: HTTP 200) — none of it has been seen on a phone (Mullvad; CoreDevice
 - OpenSpec `shared-data-schema` spec updated in this change: the canonical
   comparison is the DDL in `lib/db.ts`, not the now-re-exported mobile file.
 - Undo: revert this commit; the lockfile link to `@earworm/db` reverts with it.
+
+## 2026-11-22 — Hono API shipped
+
+- `packages/api` exports one Hono `app` with a real `GET /health` route; no stub
+  endpoints return invented data. Unknown paths return 404.
+- Red/green proof: the test failed with "Failed to load url ../app" before the
+  implementation existed, then passed 2/2 after it landed.
+- Verified 1 PASS — `pnpm verify` exit 0, 11 tasks, 94 tests (53 core, 22
+  spotify, 14 ui, 3 db, 2 api). No mobile file changed in this slice.
+- Undo: revert this commit.

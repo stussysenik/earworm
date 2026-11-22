@@ -21,10 +21,10 @@
 
 ## 4. Hono API
 
-- [ ] 4.1 Write a failing in-process test for `GET /health` with the exact JSON body
-- [ ] 4.2 Implement the Hono app and health route and export the single `app` instance
-- [ ] 4.3 Assert an unknown path returns 404 with no fabricated success payload
-- [ ] 4.4 Run the gate green and commit `feat(api): add hono health route`
+- [x] 4.1 Write a failing in-process test for `GET /health` with the exact JSON body
+- [x] 4.2 Implement the Hono app and health route and export the single `app` instance
+- [x] 4.3 Assert an unknown path returns 404 with no fabricated success payload
+- [x] 4.4 Run the gate green and commit `feat(api): add hono health route`
 
 ## 5. Next.js web surface
 
