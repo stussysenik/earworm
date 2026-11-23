@@ -953,4 +953,20 @@ compile: HTTP 200) — none of it has been seen on a phone (Mullvad; CoreDevice
   all 37 OpenSpec tasks are checked in the archived ledger.
 - Still not pushed. Every commit from this session is local on `main`; the
   owner's publishing gate needs an explicit yes before `git push`.
+  **SUPERSEDED 2026-11-23** — see the entry below.
 - Undo: unarchive the change directory and revert this commit.
+
+## 2026-11-23 — Published to origin/main on owner authorization
+
+- Owner gave explicit yes: "Push everything to remote for me to pickup".
+  Publishing gate satisfied for this turn only.
+- Pre-push 1 PASS — branch `main`, remote
+  `https://github.com/stussysenik/earworm.git`, `ahead 13`, remote tip
+  `685c075` matching the local work base — clean fast-forward, no force.
+- `git push origin main` → `685c075..137fe68  main -> main`, exit 0.
+- Post-push 1 PASS — `git ls-remote origin refs/heads/main` returned
+  `137fe68b8d634776e81879caa4f3f1248244906a`, byte-identical to local
+  `git rev-parse HEAD`. 2 PASS — `git status -sb` shows `## main...origin/main`
+  with no ahead/behind and no working-tree changes.
+- Undo: `git revert` the published commits in a new commit, then push — never
+  rewrite the remote history that the owner has already picked up.
