@@ -970,3 +970,21 @@ compile: HTTP 200) — none of it has been seen on a phone (Mullvad; CoreDevice
   with no ahead/behind and no working-tree changes.
 - Undo: `git revert` the published commits in a new commit, then push — never
   rewrite the remote history that the owner has already picked up.
+
+## 2026-11-25 — Metro bundle unblocked for Radon IDE
+
+- Repro: `cd apps/mobile && npx expo export --platform ios` failed with
+  `Unable to resolve module node:buffer` from `@libsql/client/lib-esm/sqlite3.js`.
+  The pasted code frame named `@libsql/core/util` but that import resolves;
+  `node:buffer` was the real failure.
+- Cause: `apps/mobile/src/lib/schema.ts` imported the `@earworm/db` barrel, whose
+  `src/index.ts` re-exports `client.ts` → `@libsql/client` node entry → native
+  `libsql`. Mobile only needs the Drizzle table definitions.
+- Fix: one line — `schema.ts` now imports `@earworm/db/src/schema` directly, so
+  the Node-only driver never enters the Metro graph.
+- Verdict 1 PASS — iOS export exit 0 (4.1 MB Hermes bundle). 2 PASS — Android
+  export exit 0 (4.5 MB bundle). 3 PASS — `npx tsc --noEmit` exit 0.
+  4 PASS — `npx expo lint` reports 60 problems (25 errors), none in `schema.ts`;
+  those errors predate this change and are out of scope.
+- Undo: restore the `@earworm/db` import in `apps/mobile/src/lib/schema.ts`.
+

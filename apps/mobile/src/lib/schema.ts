@@ -12,4 +12,4 @@ export {
   previews,
   reviewLog,
   tracks,
-} from '@earworm/db';
+} from '@earworm/db/src/schema';
