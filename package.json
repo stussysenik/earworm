@@ -10,6 +10,8 @@
     "structure": "node scripts/check-structure.mjs",
     "test:policy": "node scripts/check-tests.mjs",
     "dev": "pnpm --filter @earworm/mobile start",
+    "dev:go": "pnpm -C apps/mobile exec expo start --go",
+    "dev:web": "pnpm --filter @earworm/web dev",
     "dev:mcp": "EXPO_UNSTABLE_MCP_SERVER=1 pnpm --filter @earworm/mobile start",
     "build": "turbo run build",
     "lint": "turbo run lint",

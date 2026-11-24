@@ -24,6 +24,25 @@ in `docs/interaction-foundation.md`, and the reproducibility rules in
 `openspec/specs/` (nine capabilities; the decision trail is in
 `openspec/changes/archive/2026-11-22-platform-v2-monorepo/`).
 
+## Run commands
+
+From the repo root, after `pnpm install`:
+
+| command | what it starts |
+| --- | --- |
+| `pnpm dev` | Metro on `localhost:8081` — scan the QR code in Expo Go |
+| `pnpm dev:go` | Same Metro, forced to Expo Go with `--go` |
+| `pnpm dev:web` | Next.js web app on `localhost:3000` from `apps/web` |
+| `pnpm dev:mcp` | Metro plus the local MCP bridge for device automation |
+| `pnpm device` | Debug build → iPhone named `senik`; Metro serves the JS |
+| `pnpm device:release` | Release build → `senik`; bundle embedded, OTA config included |
+| `pnpm -C apps/mobile exec expo run:ios` | Development build in the iOS Simulator |
+| `pnpm -C apps/mobile exec expo run:android` | Development build in the Android emulator |
+
+"Web" means `apps/web` (Next.js). Expo's own web export still fails on the
+`expo-sqlite` wasm module — see Known debt. Sign-in and OTA are native-only, so
+Expo Go and web are demo surfaces.
+
 ## The shortest path to the thing on your phone
 
 Your iPhone, on the same Wi-Fi as this Mac. Mullvad / VPN **off** — it kills
@@ -102,7 +121,7 @@ reopen the app; it fetches the current bundle on launch.
 pnpm verify                     # single gate: typecheck + test + build + structure + test policy
 pnpm typecheck                  # strict tsc everywhere
 pnpm test                       # vitest: core, spotify, ui, db, api, web
-pnpm --filter @earworm/web dev  # Next.js on localhost:3000
+pnpm dev:web                    # Next.js on localhost:3000
 pnpm structure                  # folder roles, naming, barrels, fact homes
 pnpm test:policy                # no live I/O, wall clock or randomness in tests
 ```

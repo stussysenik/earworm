@@ -34,7 +34,9 @@ generated `ios/` or `android/` directories.
 From the repo root (see the root `README.md` for device install and OTA):
 
 ```bash
-pnpm dev              # Metro, plain
+pnpm dev              # Metro, plain — scan the QR code in Expo Go
+pnpm dev:go           # Metro forced to Expo Go (--go)
+pnpm dev:web          # Next.js web app on localhost:3000 (apps/web)
 pnpm dev:mcp          # Metro + local MCP bridge (device automation tools need this)
 pnpm typecheck        # strict tsc, all four packages
 pnpm test             # 89 vitest tests: core 53, spotify 22, ui 14

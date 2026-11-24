@@ -988,3 +988,16 @@ compile: HTTP 200) — none of it has been seen on a phone (Mullvad; CoreDevice
   those errors predate this change and are out of scope.
 - Undo: restore the `@earworm/db` import in `apps/mobile/src/lib/schema.ts`.
 
+## 2026-11-25 — Run commands documented
+
+- Root `README.md` gained a Run commands table: `pnpm dev` (Expo Go QR),
+  `pnpm dev:go` (new, `expo start --go`), `pnpm dev:web` (new, Next.js),
+  `pnpm dev:mcp`, `pnpm device`, `pnpm device:release`, and direct simulator /
+  emulator `expo run:*` commands. `apps/mobile/README.md` lists the same root
+  scripts; the daily-gates line now uses `pnpm dev:web`.
+- Verdict 1 PASS — `pnpm run` lists `dev:go` and `dev:web`. 2 PASS —
+  `pnpm dev:web` served HTTP 200 on `localhost:3000`. 3 PASS — `pnpm dev:go`
+  returned `"runtime":"expo"` with an `exp://` URL from `/_expo/open`.
+- Publishing gate still applies; this is a local commit only.
+- Undo: revert the commit, then delete the two scripts and README sections.
+
