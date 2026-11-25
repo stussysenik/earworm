@@ -4,7 +4,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { spacing, target, typeScale } from '@earworm/ui';
-import { parseNumericChoice, SESSION_LIMIT } from '@earworm/core';
+import { parseNumericChoice } from '@earworm/core';
 import { A11yPressable } from '@/components/A11yPressable';
 import { Button, Numeral, Row, Segments } from '@/components/ui';
 import { getLyricLineCount, getSnippetSeconds, setSetting } from '@/lib/db';
@@ -12,6 +12,8 @@ import {
   buildSessionQueue,
   LYRIC_LINE_OPTIONS,
   ORDER_MODES,
+  readSegment,
+  SEGMENT_OPTIONS,
   SNIPPET_OPTIONS,
   readMode,
   readOrder,
@@ -43,6 +45,8 @@ export default function SessionScreen() {
   const [order, setOrder] = useState<OrderMode>(() => readOrder());
   const [snippet, setSnippet] = useState(() => getSnippetSeconds());
   const [lines, setLines] = useState(() => getLyricLineCount());
+  const [segment, setSegment] = useState(() => SEGMENT_OPTIONS[(readSegment() ?? -1) + 1]);
+  const [queueVersion, setQueueVersion] = useState(0);
 
   useFocusEffect(
     useCallback(() => {
@@ -53,10 +57,15 @@ export default function SessionScreen() {
       setOrder(readOrder());
       setSnippet(getSnippetSeconds());
       setLines(getLyricLineCount());
+      setSegment(SEGMENT_OPTIONS[(readSegment() ?? -1) + 1]);
+      setQueueVersion((version) => version + 1);
     }, []),
   );
 
-  const due = useMemo(() => buildSessionQueue(order).length, [deck, order]);
+  // buildSessionQueue reads deck/segment from settings; queueVersion forces a
+  // recompute when those settings change from this screen.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const due = useMemo(() => buildSessionQueue(order).length, [order, queueVersion]);
 
   const pickMode = (next: string) => {
     const value = next as PromptMode;
@@ -80,11 +89,18 @@ export default function SessionScreen() {
     setLines(value);
     setSetting('lyrics.lines', String(value));
   };
+  const pickSegment = (next: string) => {
+    const index = SEGMENT_OPTIONS.indexOf(next as (typeof SEGMENT_OPTIONS)[number]);
+    setSegment(SEGMENT_OPTIONS[index] ?? 'All');
+    setSetting('review.segment', index <= 0 ? 'all' : String(index - 1));
+    setQueueVersion((version) => version + 1);
+  };
   const pickDeck = (id: string | null) => {
     setActiveDeck(id);
     setDeck(getActiveDeck());
     setOrder(readOrder());
     setMode(readMode());
+    setQueueVersion((version) => version + 1);
   };
 
   return (
@@ -136,7 +152,11 @@ export default function SessionScreen() {
         </Section>
 
         <Section label="prompt">
-          <Segments options={['song id', 'lyrics']} value={mode === 'id' ? 'song id' : 'lyrics'} onChange={pickMode} />
+          <Segments options={['Song id', 'Lyrics']} value={mode === 'id' ? 'Song id' : 'Lyrics'} onChange={(value) => pickMode(value.toLowerCase())} />
+        </Section>
+
+        <Section label="segment" note="which part of each song to study">
+          <Segments options={SEGMENT_OPTIONS} value={segment} onChange={pickSegment} />
         </Section>
 
         <Section label="lyric bar" note={mode === 'lyrics' ? 'lines per prompt' : 'used when prompt is lyrics'} dim={mode !== 'lyrics'}>

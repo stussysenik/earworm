@@ -48,31 +48,37 @@ export const LAYOUT = {
 
 // SLEEVE = light paper · STAGE = true black. Names survive from the old system
 // so the theme override and Settings do not need a migration.
+// Scandinavian Quiet (owner-approved mock 2026-11-25). The neutral steps are
+// alpha black over #ffffff (64% -> #5c5c5c, 56% -> #707070, 10% -> #e5e5e5)
+// precomputed as hex because the RN token consumer and the contrast gate need
+// opaque values. Channel spread stays zero; grade colours stay semantic.
 export const sleeve = {
   mode: 'sleeve',
-  bg: '#fcfcfc', canvas: '#fcfcfc',
-  panel: '#f8f8f8', surface: '#f8f8f8',
-  panel2: '#f1f1f1', surface2: '#f1f1f1',
-  line: '#e1e1e1', border: '#e1e1e1', borderStrong: '#bbbbbb',
-  ink: '#1c1c1c', text: '#1c1c1c',
-  muted: '#4a4a4a', textMuted: '#4a4a4a',
-  faint: '#6b6b6b', textSubtle: '#6b6b6b',
-  inverse: '#1c1c1c', onInverse: '#fcfcfc',
-  accent: '#0078bf', onAccent: '#ffffff', focus: '#0078bf',
+  bg: '#ffffff', canvas: '#ffffff',
+  panel: '#ffffff', surface: '#ffffff',
+  panel2: '#f5f5f5', surface2: '#f5f5f5',
+  line: '#e5e5e5', border: '#e5e5e5', borderStrong: '#d1d1d1',
+  ink: '#000000', text: '#000000',
+  muted: '#5c5c5c', textMuted: '#5c5c5c',
+  faint: '#707070', textSubtle: '#707070',
+  inverse: '#000000', onInverse: '#ffffff',
+  accent: '#000000', onAccent: '#ffffff', focus: '#000000',
   again: '#a63a52', hard: '#7a5a10', good: '#3e6b4f', easy: '#274060',
 } as const;
 
+// Dark is a proved variant of the same ladder: 56% white on #0a0a0a -> #939393,
+// 36% -> #626262, borders invert almost exactly.
 export const stage = {
   mode: 'stage',
-  bg: '#000000', canvas: '#000000',
+  bg: '#0a0a0a', canvas: '#0a0a0a',
   panel: '#0a0a0a', surface: '#0a0a0a',
   panel2: '#111111', surface2: '#111111',
   line: '#272727', border: '#272727', borderStrong: '#4d4d4d',
   ink: '#f2f2f2', text: '#f2f2f2',
-  muted: '#c4c4c4', textMuted: '#c4c4c4',
-  faint: '#a6a6a6', textSubtle: '#a6a6a6',
-  inverse: '#f2f2f2', onInverse: '#000000',
-  accent: '#5ec8e5', onAccent: '#000000', focus: '#5ec8e5',
+  muted: '#939393', textMuted: '#939393',
+  faint: '#626262', textSubtle: '#626262',
+  inverse: '#f2f2f2', onInverse: '#0a0a0a',
+  accent: '#f2f2f2', onAccent: '#0a0a0a', focus: '#f2f2f2',
   again: '#e77a8b', hard: '#d9b256', good: '#7fbf97', easy: '#7fa8d9',
 } as const;
 

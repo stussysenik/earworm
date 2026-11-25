@@ -19,6 +19,7 @@ import {
   removeDeck,
   setActiveDeck,
   sourceGlyph,
+  updateDeck,
   type Deck,
   type DeckSource,
 } from '@/lib/decks';
@@ -53,6 +54,10 @@ export default function DecksScreen() {
   const [decade, setDecade] = useState<number | null>(null);
   const [genre, setGenre] = useState<string | null>(null);
   const [artist, setArtist] = useState('');
+  const [album, setAlbum] = useState('');
+  const [releaseFrom, setReleaseFrom] = useState('');
+  const [releaseTo, setReleaseTo] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [weak, setWeak] = useState(false);
   const [decades, setDecades] = useState<Array<{ decade: number; count: number }>>([]);
   const [genres, setGenres] = useState<GenreFacet[]>([]);
@@ -72,31 +77,61 @@ export default function DecksScreen() {
       decade: decade ?? undefined,
       genre: genre ?? undefined,
       artist: artist.trim() ? artist.trim() : undefined,
+      album: album.trim() ? album.trim() : undefined,
+      releaseFrom: releaseFrom.trim() ? Number(releaseFrom) : undefined,
+      releaseTo: releaseTo.trim() ? Number(releaseTo) : undefined,
       weak: weak ? true : undefined,
     }),
-    [decade, genre, artist, weak],
+    [decade, genre, artist, album, releaseFrom, releaseTo, weak],
   );
   const matchCount = useMemo(() => countDeckMatches(filter), [filter]);
-  const hasFilter = Boolean(decade || genre || artist.trim() || weak);
+  const dueCount = useMemo(() => dueForDeck(filter, getSegmentStrategy()), [filter]);
+  const hasFilter = Boolean(
+    decade || genre || artist.trim() || album.trim() || releaseFrom.trim() || releaseTo.trim() || weak,
+  );
 
-  const create = useCallback(() => {
-    if (!hasFilter || matchCount === 0) return;
-    const deck = createDeck({
-      name: name.trim() || autoDeckName(filter),
-      filter,
-      orderMode: readOrder(),
-      defaultMode: readMode(),
-    });
+  const resetBuilder = () => {
     setName('');
     setDecade(null);
     setGenre(null);
     setArtist('');
+    setAlbum('');
+    setReleaseFrom('');
+    setReleaseTo('');
+    setEditingId(null);
     setWeak(false);
+  };
+
+  const startEditing = (deck: Deck) => {
+    setName(deck.name);
+    setDecade(deck.filter.decade ?? null);
+    setGenre(deck.filter.genre ?? null);
+    setArtist(deck.filter.artist ?? '');
+    setAlbum(deck.filter.album ?? '');
+    setReleaseFrom(deck.filter.releaseFrom ? String(deck.filter.releaseFrom) : '');
+    setReleaseTo(deck.filter.releaseTo ? String(deck.filter.releaseTo) : '');
+    setWeak(Boolean(deck.filter.weak));
+    setEditingId(deck.id);
+    setBuilderOpen(true);
+  };
+
+  const save = useCallback(() => {
+    if (!hasFilter || matchCount === 0) return;
+    const input = {
+      name: name.trim() || autoDeckName(filter),
+      filter,
+      orderMode: readOrder(),
+      defaultMode: readMode(),
+    };
+    const deck = editingId
+      ? updateDeck(editingId, input) ?? createDeck(input)
+      : createDeck(input);
+    resetBuilder();
     setDecks(listDecks());
     setActiveDeck(deck.id);
     setBuilderOpen(false);
     router.push('/session');
-  }, [hasFilter, matchCount, name, filter]);
+  }, [hasFilter, matchCount, name, filter, editingId]);
 
   const start = useCallback((deck: Deck) => {
     setActiveDeck(deck.id);
@@ -233,17 +268,52 @@ export default function DecksScreen() {
             <TextInput
               value={artist}
               onChangeText={setArtist}
-              placeholder="artist — substring"
+              placeholder="Artist — substring"
               placeholderTextColor={t.faint}
               autoCapitalize="none"
               autoCorrect={false}
               style={{ color: t.ink, borderBottomWidth: 1, borderBottomColor: t.line, height: target, fontSize: typeScale.body }}
             />
+            <TextInput
+              value={album}
+              onChangeText={setAlbum}
+              placeholder="Album — substring"
+              placeholderTextColor={t.faint}
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={{ color: t.ink, borderBottomWidth: 1, borderBottomColor: t.line, height: target, fontSize: typeScale.body }}
+            />
+            <View style={{ flexDirection: 'row', gap: spacing.base }}>
+              <TextInput
+                value={releaseFrom}
+                onChangeText={setReleaseFrom}
+                placeholder="From year"
+                placeholderTextColor={t.faint}
+                keyboardType="numeric"
+                style={{ flex: 1, color: t.ink, borderBottomWidth: 1, borderBottomColor: t.line, height: target, fontSize: typeScale.body }}
+              />
+              <TextInput
+                value={releaseTo}
+                onChangeText={setReleaseTo}
+                placeholder="To year"
+                placeholderTextColor={t.faint}
+                keyboardType="numeric"
+                style={{ flex: 1, color: t.ink, borderBottomWidth: 1, borderBottomColor: t.line, height: target, fontSize: typeScale.body }}
+              />
+            </View>
 
             <Text style={{ color: t.faint, fontSize: typeScale.caption, letterSpacing: 0.7, marginTop: spacing.base, marginBottom: spacing.base }}>
-              {!hasFilter ? 'pick a filter' : matchCount === 0 ? 'no tracks match' : `${matchCount} tracks match`}
+              {!hasFilter
+                ? 'Pick a filter'
+                : matchCount === 0
+                  ? 'No tracks match'
+                  : `${matchCount} tracks match · ${dueCount} due now`}
             </Text>
-            <Button title="create deck" disabled={!hasFilter || matchCount === 0} onPress={create} />
+            <Button
+              title={editingId ? 'Save deck' : 'Create deck'}
+              disabled={!hasFilter || matchCount === 0}
+              onPress={save}
+            />
           </View>
         ) : (
           <>
@@ -269,15 +339,29 @@ export default function DecksScreen() {
                     />
                   </View>
                   {row.removable ? (
-                    <A11yPressable label={`Delete ${row.name}`} onPress={() => remove(row.deck)} style={{ width: target, height: target, alignItems: 'center', justifyContent: 'center' }}>
-                      <Ionicons name="trash-outline" size={18} color={t.faint} />
-                    </A11yPressable>
+                    <>
+                      <A11yPressable label={`Edit ${row.name}`} onPress={() => startEditing(row.deck)} style={{ width: target, height: target, alignItems: 'center', justifyContent: 'center' }}>
+                        <Ionicons name="pencil-outline" size={18} color={t.faint} />
+                      </A11yPressable>
+                      <A11yPressable label={`Delete ${row.name}`} onPress={() => remove(row.deck)} style={{ width: target, height: target, alignItems: 'center', justifyContent: 'center' }}>
+                        <Ionicons name="trash-outline" size={18} color={t.faint} />
+                      </A11yPressable>
+                    </>
                   ) : null}
                 </View>
               ))
             )}
+            <View style={{ marginTop: spacing.lg }}>
+              <Row
+                glyph="D"
+                title="Duel"
+                subtitle="Two players, one library"
+                chevron
+                onPress={() => router.push('/duel')}
+              />
+            </View>
             <Text style={{ color: t.faint, fontSize: typeScale.caption, lineHeight: 16, marginTop: spacing.lg }}>
-              a deck is a saved filter, never a copy.
+              A deck is a saved filter, never a copy.
             </Text>
           </>
         )}

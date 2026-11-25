@@ -47,6 +47,9 @@ let pendingStart: number | null = null;
 let loadTimer: ReturnType<typeof setTimeout> | null = null;
 // A seek started for source A must never call play() after source B replaced it.
 let sourceToken = 0;
+// A seek owns playback until it lands; a resume effect must not play the old
+// frame while the new position is still being applied.
+let seeking = false;
 let state: PlaybackState = {
   uri: null,
   playing: false,
@@ -91,11 +94,7 @@ function ensure(): AudioPlayer {
         const start = pendingStart;
         pendingStart = null;
         clearLoadTimer();
-        const ready = player;
-        const token = sourceToken;
-        void ready.seekTo(start).then(() => {
-          if (token === sourceToken) ready.play();
-        });
+        runSeekedPlay(player, start);
       }
       emit();
     });
@@ -125,11 +124,21 @@ export function usePlayback(): PlaybackState {
   return useSyncExternalStore(subscribePlayback, getPlayback, getPlayback);
 }
 
-function startLoaded(shared: AudioPlayer, start: number): void {
+function runSeekedPlay(shared: AudioPlayer, start: number): void {
   const token = sourceToken;
-  void shared.seekTo(start).then(() => {
-    if (token === sourceToken) shared.play();
-  });
+  seeking = true;
+  void shared.seekTo(start)
+    .then(() => {
+      seeking = false;
+      if (token === sourceToken) shared.play();
+    })
+    .catch(() => {
+      seeking = false;
+    });
+}
+
+function startLoaded(shared: AudioPlayer, start: number): void {
+  runSeekedPlay(shared, start);
 }
 
 function armLoadTimeout(nextUri: string): void {
@@ -201,7 +210,7 @@ export function pausePlayback(): void {
 export function resumePlayback(): void {
   void primeAudio();
   const shared = ensure();
-  if (uri !== null && state.isLoaded) shared.play();
+  if (uri !== null && state.isLoaded && !seeking) shared.play();
 }
 
 export function stopPlayback(): void {
@@ -217,10 +226,17 @@ export function seekPlayback(seconds: number): void {
   const shared = ensure();
   if (uri === null) return;
   const start = Math.max(0, seconds);
+  // A user seek wins over a queued source-start; otherwise the status listener
+  // would seek back to the window head on load and discard the drag.
+  pendingStart = null;
+  clearLoadTimer();
   // Same stale-clock reason as playSource: consumers gate on currentTime.
   state = { ...state, currentTime: start, didJustFinish: false };
   emit();
-  void shared.seekTo(start);
+  seeking = true;
+  void shared.seekTo(start).finally(() => {
+    seeking = false;
+  });
 }
 
 export function replayPlayback(): void {

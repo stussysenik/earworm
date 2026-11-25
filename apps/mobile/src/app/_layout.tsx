@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ThemeProvider, useTheme } from '@/theme';
 import { ensureDemoLibrary } from '@/lib/seed';
 
@@ -11,9 +12,11 @@ export default function RootLayout() {
   }, []);
 
   return (
-    <ThemeProvider>
-      <RootStack />
-    </ThemeProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemeProvider>
+        <RootStack />
+      </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }
 
@@ -38,6 +41,7 @@ function RootStack() {
         <Stack.Screen name="session" />
         <Stack.Screen name="streak" />
         <Stack.Screen name="settings" />
+        <Stack.Screen name="duel" />
       </Stack>
     </>
   );

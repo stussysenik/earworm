@@ -142,7 +142,7 @@ export default function ReviewScreen() {
         // A real song never gets a generated stand-in: there is nothing to
         // load, so leave uri null and let the unavailable state speak.
         if (resolved.source === 'demo') {
-          getDemoAudioUri(`${current.track_id}:${current.segment_index}`)
+          getDemoAudioUri(current.track_id)
             .then((next) => {
               if (!cancelled) setDemoUri(next);
             })

@@ -18,6 +18,7 @@ import {
   listWeakTrackIds,
   matchesDeckFilter,
   setSetting,
+  updateDeckRow,
   type DeckFilter,
 } from './db';
 import type { OrderMode, SegmentStrategy } from '@earworm/core';
@@ -103,6 +104,23 @@ export function createDeck(input: {
   if (!name) throw new Error('Decks need a name.');
   const row = createDeckRow(name, JSON.stringify(input.filter), input.orderMode, input.defaultMode);
   return parseDeck(row);
+}
+
+export function updateDeck(
+  id: string,
+  input: { name: string; filter: DeckFilter; orderMode: OrderMode; defaultMode: DeckDefaultMode },
+): Deck | null {
+  const name = input.name.trim();
+  if (!name) throw new Error('Decks need a name.');
+  const row = listDeckRows().find((item) => item.id === id);
+  if (!row) return null;
+  updateDeckRow(id, {
+    name,
+    filterJson: JSON.stringify(input.filter),
+    orderMode: input.orderMode,
+    defaultMode: input.defaultMode,
+  });
+  return parseDeck({ ...row, name, filter_json: JSON.stringify(input.filter), order_mode: input.orderMode, default_mode: input.defaultMode });
 }
 
 export function removeDeck(id: string): void {

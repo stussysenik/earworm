@@ -225,6 +225,8 @@ export interface QueueOptions {
   order?: import('@earworm/core').OrderMode;
   filter?: DeckFilter | null;
   genreMatch?: GenreMatch;
+  /** Focus one musical segment across every track in the queue. */
+  segmentIndex?: number;
 }
 
 export interface TrackFacet {
@@ -508,14 +510,20 @@ export function getDueCards(
 ): DueRow[] {
   const order = opts.order ?? 'due';
   const filter = opts.filter ?? null;
+  const segmentClause =
+    opts.segmentIndex !== undefined ? 'AND c.segment_index = ?' : activeSegmentFilter(strategy);
+  const params: Array<string | number> =
+    opts.segmentIndex !== undefined
+      ? [now.toISOString(), opts.segmentIndex]
+      : [now.toISOString()];
   let rows = db().getAllSync<DueRow>(
     `SELECT c.track_id, t.title, t.artist, t.artwork_url, t.duration_ms, t.album,
             c.segment_index, c.due, c.payload,
             t.release_date, t.added_at, t.artist_ids
        FROM fsrs_cards c
        JOIN tracks t ON t.track_id = c.track_id
-      WHERE c.due <= ? ${activeSegmentFilter(strategy)}`,
-    [now.toISOString()],
+      WHERE c.due <= ? ${segmentClause}`,
+    params,
   );
 
   if (filter) {
@@ -914,6 +922,17 @@ export function createDeckRow(name: string, filterJson: string, orderMode: strin
 
 export function listDeckRows(): DeckRow[] {
   return db().getAllSync<DeckRow>('SELECT * FROM decks ORDER BY created_at DESC');
+}
+
+export function updateDeckRow(
+  id: string,
+  fields: { name: string; filterJson: string; orderMode: string; defaultMode: string },
+): void {
+  db().runSync(
+    `UPDATE decks SET name = ?, filter_json = ?, order_mode = ?, default_mode = ?
+      WHERE id = ?`,
+    [fields.name, fields.filterJson, fields.orderMode, fields.defaultMode, id],
+  );
 }
 
 export function deleteDeckRow(id: string): void {

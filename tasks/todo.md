@@ -13,16 +13,16 @@ online multiplayer quiz mode, plus the Scandinavian design skill. Owner chose
 
 - [x] 0.1 — red tests for genreMatch, genre cache, numeric setup values, queue limit
 - [x] 0.2 — smallest fixes for all four; `pnpm verify` green
-- [ ] 1.1 — gesture-driven waveform, throttled seek, single audio start owner
-- [ ] 1.2 — haptics, a11y scrub actions, honest no-audio state
-- [ ] 2.1 — album / year-range / segment / source criteria in the deck builder
-- [ ] 2.2 — deck edit path and due counts that match the session queue
-- [x] 3.1 — Scandinavian mock + screenshots ready; owner yes still gates production UI
-- [ ] 3.2 — token-level application and before/after proof
+- [x] 1.1 — gesture-driven waveform, throttled seek, single audio start owner
+- [x] 1.2 — haptics, a11y scrub actions, honest no-audio state
+- [x] 2.1 — album / year-range / segment criteria in the deck builder and setup
+- [x] 2.2 — deck edit path and due counts that match the session queue
+- [x] 3.1 — Scandinavian mock + screenshots; owner approved the Quiet direction
+- [x] 3.2 — token-level application and before/after proof
 - [x] 4.0 — duel core, deterministic deal, local transport, Hono room API
-- [ ] 4.1 — local hot-seat duel screen
+- [x] 4.1 — local hot-seat duel screen
 - [x] 5.0 — remote HTTP transport with polling fallback
-- [ ] 5.1 — online duel screen + local-first fallback UI
+- [x] 5.1 — online duel screen + local-first fallback UI
 - [ ] 6 — full gate, visual proof, journal close-out
 
 ## Platform v2 — scalable monorepo (2026-11-22) — plan: docs/superpowers/plans/2026-11-22-scalable-monorepo.md

@@ -1057,3 +1057,34 @@ compile: HTTP 200) — none of it has been seen on a phone (Mullvad; CoreDevice
 - Owner yes still gates every production UI edit under §1 of the mandate.
 - Undo: delete the mock folder.
 
+## 2026-11-25 — Slices 1–5: interactivity, Quiet tokens, duel UI
+
+- Owner approved the Quiet direction from `shot.png`. Production edits:
+  - `Waveform.tsx` now uses `Gesture.Pan()` + shared values; scrub commits are
+    throttled to one in four move frames, ghost bars are memoized, a worklet
+    drives the head, and a11y increment/decrement actions work. Root layout
+    wraps the app in `GestureHandlerRootView`.
+  - `player.ts`: a user seek cancels `pendingStart` and owns playback until it
+    lands, so a drag during load survives and the load-time resume cannot blip.
+    Demo-tone seeds match between track and review screens.
+  - `expo-haptics` installed; a grade/tap gets one light impact.
+  - Tokens moved to the approved neutral ladder; blue accent demoted to ink,
+    grade state colours preserved. Alpha steps are precomputed as opaque hex
+    because the contrast gate and RN token consumer need hex.
+  - Deck builder gained album and release-year range, a due-now count and an
+    edit path (`updateDeckRow`/`updateDeck`); setup and review share a segment
+    picker backed by `segmentIndex` in `getDueCards`.
+  - `apps/mobile/src/app/duel.tsx` deals eight deterministic prompts from the
+    saved library, runs hot seat by default, creates/joins online rooms by
+    code, and falls back to hot seat when the host is unreachable. Entry row
+    added on the Decks tab.
+- Visual proof: mock before/after at desktop and 390px, plus a booted-simulator
+  capture after the token change (`earworm-sim-home.png` in the temp dir).
+- Verdict 1 PASS — `pnpm verify` exit 0 (14/14). 2 PASS — `npx tsc --noEmit`
+  exit 0. 3 PASS — iOS and Android exports exit 0. 4 PASS — `expo lint` still
+  reports the same 25 pre-existing errors; no new error in touched files.
+- Not claimed: device feel (phone is not on this Wi-Fi), lowercase chrome on
+  untouched screens, and a hosted online room (needs `EXPO_PUBLIC_DUEL_URL`;
+  no hosting provisioned, no credits spent).
+- Undo: revert this commit.
+
