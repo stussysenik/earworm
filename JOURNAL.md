@@ -1001,3 +1001,13 @@ compile: HTTP 200) — none of it has been seen on a phone (Mullvad; CoreDevice
 - Publishing gate still applies; this is a local commit only.
 - Undo: revert the commit, then delete the two scripts and README sections.
 
+## 2026-11-25 — Scandinavian design skill installed
+
+- Owner pointed at `https://github.com/ericzakariasson/scandinavian-design` and
+  asked to use it on this app.
+- `npx --yes skills@latest add ericzakariasson/scandinavian-design -y -s
+  scandinavian-design` installed the project skill at
+  `.agents/skills/scandinavian-design`; `skills-lock.json` pins commit
+  `2957423`. No production UI changed in this step.
+- Undo: `npx skills remove scandinavian-design`, then revert `skills-lock.json`.
+

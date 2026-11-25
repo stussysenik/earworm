@@ -150,6 +150,13 @@
       "sourceType": "github",
       "skillPath": "plugins/expo/skills/expo-web-to-native/SKILL.md",
       "computedHash": "929ec0dd459885036ea615ee65199983afa9ca1bb624c6fb116ce4eabd6a6643"
+    },
+    "scandinavian-design": {
+      "source": "ericzakariasson/scandinavian-design",
+      "commit": "295742307b97fa0fb848f9be2d6e229ca517c736",
+      "sourceType": "github",
+      "skillPath": "skills/scandinavian-design/SKILL.md",
+      "computedHash": "4af699dd7c6717f3a10d76c2a3b5f78b49c639d33fbe435c84de7efacbb92de1"
     }
   }
 }
