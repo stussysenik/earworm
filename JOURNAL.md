@@ -1029,3 +1029,18 @@ compile: HTTP 200) — none of it has been seen on a phone (Mullvad; CoreDevice
 - Visual slices 1–5 are still gated on a mock and owner yes, per the design
   contract. Undo: revert this commit.
 
+## 2026-11-25 — Multiplayer core and room API
+
+- Red first: `duel.test.ts`, `duel-transport.test.ts`, `duel-remote.test.ts`
+  and the API `duel.test.ts` each failed before implementation, then passed.
+- Added a deterministic duel reducer (seeded deal, one point per correct
+  answer, one first-correct bonus, immutable answers), a local in-memory
+  transport, a remote HTTP transport with 2s polling, and Hono
+  `/duel/create`, `/duel/:code`, `/duel/:code/answer` with input validation
+  and a 100-prompt cap.
+- `packages/api` now depends on `@earworm/core` through the workspace; the
+  lockfile was refreshed with `pnpm install --offline`.
+- Verdict 1 PASS — `pnpm verify` exit 0 (14/14 tasks). 2 PASS — core 67/67,
+  api 5/5. No UI code, hosting, accounts or credit spend in this step.
+- Undo: revert this commit.
+

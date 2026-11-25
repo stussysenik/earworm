@@ -19,8 +19,10 @@ online multiplayer quiz mode, plus the Scandinavian design skill. Owner chose
 - [ ] 2.2 — deck edit path and due counts that match the session queue
 - [ ] 3.1 — Scandinavian mock + screenshot, owner yes before production edits
 - [ ] 3.2 — token-level application and before/after proof
-- [ ] 4.1 — local hot-seat duel core + screen
-- [ ] 5.1 — online duel transport + Hono endpoints, local-first fallback
+- [x] 4.0 — duel core, deterministic deal, local transport, Hono room API
+- [ ] 4.1 — local hot-seat duel screen
+- [x] 5.0 — remote HTTP transport with polling fallback
+- [ ] 5.1 — online duel screen + local-first fallback UI
 - [ ] 6 — full gate, visual proof, journal close-out
 
 ## Platform v2 — scalable monorepo (2026-11-22) — plan: docs/superpowers/plans/2026-11-22-scalable-monorepo.md

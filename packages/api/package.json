@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@earworm/core": "workspace:*",
     "@earworm/db": "workspace:*",
     "hono": "^4.0.0"
   },

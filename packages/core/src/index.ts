@@ -44,3 +44,18 @@ export type { DeckSource, PromptRung } from './derived';
 export { genrePredicate, matchesDeckFilter, releaseYear } from './filters';
 export type { DeckFilter, GenreMatch } from './filters';
 export { parseNumericChoice, SESSION_LIMIT } from './session-rules';
+export {
+  answerDuel,
+  createDuel,
+  duelProgress,
+  duelWinner,
+  seededRandom,
+} from './duel';
+export type {
+  DuelAnswer,
+  DuelPlayer,
+  DuelPrompt,
+  DuelState,
+} from './duel';
+export { createLocalDuelTransport, createRemoteDuelTransport } from './duel-transport';
+export type { DuelTransport } from './duel-transport';
