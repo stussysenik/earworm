@@ -1011,3 +1011,21 @@ compile: HTTP 200) — none of it has been seen on a phone (Mullvad; CoreDevice
   `2957423`. No production UI changed in this step.
 - Undo: `npx skills remove scandinavian-design`, then revert `skills-lock.json`.
 
+## 2026-11-25 — Slice 0: filters tell the truth
+
+- Red first: `packages/core/src/__tests__/filters.test.ts` failed 6/6 against
+  the missing exports; after `filters.ts` and `session-rules.ts` it passed
+  59/59. The test also pins the fail-closed genre contract.
+- Root causes fixed: `dueForDeck` now supplies `genreMatch` through the shared
+  `genrePredicate`, so genre decks show real due counts; `syncArtistGenres`
+  clears the memo because `INSERT OR REPLACE` keeps the row count equal;
+  `pickSnippet` / `pickLines` parse `"10s"` and `"2 lines"` with
+  `parseNumericChoice` and store numeric strings; `SESSION_LIMIT` is shared by
+  setup count, review queue and deck counts.
+- `DeckFilter`, `matchesDeckFilter` and `releaseYear` moved to `@earworm/core`;
+  mobile `db.ts` and `format.ts` are re-export views, so one fact has one home.
+- Verdict 1 PASS — `pnpm verify` exit 0 (14/14 tasks, `test-policy PASS`).
+  2 PASS — `pnpm structure` PASS. 3 PASS — core 59/59 tests green.
+- Visual slices 1–5 are still gated on a mock and owner yes, per the design
+  contract. Undo: revert this commit.
+

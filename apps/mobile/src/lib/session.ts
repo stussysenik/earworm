@@ -3,7 +3,7 @@
 import { getDueCards, getSegmentStrategy, getSetting, type DueRow } from './db';
 import { getActiveDeck, type Deck } from './decks';
 import { trackMatchesGenre } from './genres';
-import type { OrderMode } from '@earworm/core';
+import { genrePredicate, SESSION_LIMIT, type OrderMode } from '@earworm/core';
 
 export const ORDER_MODES: readonly OrderMode[] = ['due', 'random', 'hardest', 'newest'];
 export const SNIPPET_OPTIONS = [10, 15, 20, 30] as const;
@@ -30,19 +30,21 @@ export function readMode(): PromptMode {
 // The deck is the only filter source; order is applied after it. Both setup
 // and the active screen build from this one function so the due count shown
 // before START is the queue the session will actually use.
-export function buildSessionQueue(order: OrderMode = readOrder(), limit = 100): DueRow[] {
+export function buildSessionQueue(
+  order: OrderMode = readOrder(),
+  limit: number = SESSION_LIMIT,
+): DueRow[] {
   const deck = getActiveDeck();
   const filter = deck?.filter ?? null;
-  const genre = filter?.genre;
   return getDueCards(new Date(), getSegmentStrategy(), limit, {
     order,
     filter,
-    genreMatch: genre ? (ids: string[]) => trackMatchesGenre(ids, genre) : undefined,
+    genreMatch: genrePredicate(filter?.genre, trackMatchesGenre),
   });
 }
 
 export function countSessionDue(): number {
-  return buildSessionQueue('due', 5000).length;
+  return buildSessionQueue('due').length;
 }
 
 export function sessionFacts(

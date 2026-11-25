@@ -4,6 +4,25 @@ Owner asks (2026-11-16, newest first). Horizon: long-term build, done in
 verified slices. Anything marked (needs phone) is blocked until the phone is
 back on the Mac's Wi-Fi — it is currently `unavailable`.
 
+## Interactivity + multiplayer (2026-11-25) — plan: docs/superpowers/plans/2026-11-25-interactivity-multiplayer.md
+
+Owner asked for working filters, reliable segment choice and custom decks,
+responsive waveform scrub, a more fun/native feel, then both a local and an
+online multiplayer quiz mode, plus the Scandinavian design skill. Owner chose
+"both" for the multiplayer shape.
+
+- [x] 0.1 — red tests for genreMatch, genre cache, numeric setup values, queue limit
+- [x] 0.2 — smallest fixes for all four; `pnpm verify` green
+- [ ] 1.1 — gesture-driven waveform, throttled seek, single audio start owner
+- [ ] 1.2 — haptics, a11y scrub actions, honest no-audio state
+- [ ] 2.1 — album / year-range / segment / source criteria in the deck builder
+- [ ] 2.2 — deck edit path and due counts that match the session queue
+- [ ] 3.1 — Scandinavian mock + screenshot, owner yes before production edits
+- [ ] 3.2 — token-level application and before/after proof
+- [ ] 4.1 — local hot-seat duel core + screen
+- [ ] 5.1 — online duel transport + Hono endpoints, local-first fallback
+- [ ] 6 — full gate, visual proof, journal close-out
+
 ## Platform v2 — scalable monorepo (2026-11-22) — plan: docs/superpowers/plans/2026-11-22-scalable-monorepo.md
 
 Owner directive: centralise everything in earworm with Next.js, Expo, Tamagui,

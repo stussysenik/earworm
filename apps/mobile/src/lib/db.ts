@@ -1,4 +1,7 @@
 import { openDatabaseSync, type SQLiteDatabase } from 'expo-sqlite';
+import { matchesDeckFilter, type DeckFilter, type GenreMatch } from '@earworm/core';
+export { matchesDeckFilter } from '@earworm/core';
+export type { DeckFilter } from '@earworm/core';
 import {
   applyGrade,
   buildSegments,
@@ -9,7 +12,6 @@ import {
   type SegmentStrategy,
   type SerializedCard,
 } from '@earworm/core';
-import { releaseYear } from './format';
 
 let instance: SQLiteDatabase | null = null;
 
@@ -219,23 +221,10 @@ export interface DueRow {
   artist_ids: string;
 }
 
-export interface DeckFilter {
-  artist?: string;
-  album?: string;
-  decade?: number;
-  releaseFrom?: number;
-  releaseTo?: number;
-  genre?: string;
-  /** Cards whose stability is below this many days (built-in "weak spots"). */
-  weak?: boolean;
-  /** A Spotify playlist as the deck source. */
-  playlistId?: string;
-}
-
 export interface QueueOptions {
   order?: import('@earworm/core').OrderMode;
   filter?: DeckFilter | null;
-  genreMatch?: (artistIds: string[]) => boolean;
+  genreMatch?: GenreMatch;
 }
 
 export interface TrackFacet {
@@ -557,46 +546,8 @@ export function getDueCards(
   return ordered.map((item) => item.row).slice(0, limit);
 }
 
-// Deck predicates — one place, shared by the queue and the deck-builder counts.
-// A playlist deck filters by track id; the set is built once by the caller.
-export function matchesDeckFilter(
-  row: {
-    track_id?: string;
-    artist: string;
-    album: string;
-    release_date: string | null;
-    artist_ids: string;
-  },
-  filter: DeckFilter,
-  genreMatch?: (artistIds: string[]) => boolean,
-  playlistMatch?: (trackId: string) => boolean,
-): boolean {
-  if (filter.playlistId) {
-    if (!playlistMatch || row.track_id === undefined || !playlistMatch(row.track_id)) {
-      return false;
-    }
-  }
-  if (filter.artist && !row.artist.toLowerCase().includes(filter.artist.trim().toLowerCase())) {
-    return false;
-  }
-  if (filter.album && !row.album.toLowerCase().includes(filter.album.trim().toLowerCase())) {
-    return false;
-  }
-  if (filter.decade !== undefined || filter.releaseFrom !== undefined || filter.releaseTo !== undefined) {
-    const year = releaseYear(row.release_date);
-    if (year === null) return false;
-    if (filter.decade !== undefined && (year < filter.decade || year > filter.decade + 9)) {
-      return false;
-    }
-    if (filter.releaseFrom !== undefined && year < filter.releaseFrom) return false;
-    if (filter.releaseTo !== undefined && year > filter.releaseTo) return false;
-  }
-  if (filter.genre) {
-    if (!genreMatch) return false;
-    return genreMatch(parseArtistIds(row.artist_ids));
-  }
-  return true;
-}
+// Deck predicates live in @earworm/core; this module re-exports the view so
+// existing callers keep one import path.
 
 export function parseArtistIds(raw: string | null | undefined): string[] {
   try {

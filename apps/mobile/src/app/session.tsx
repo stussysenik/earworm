@@ -4,6 +4,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { spacing, target, typeScale } from '@earworm/ui';
+import { parseNumericChoice, SESSION_LIMIT } from '@earworm/core';
 import { A11yPressable } from '@/components/A11yPressable';
 import { Button, Numeral, Row, Segments } from '@/components/ui';
 import { getLyricLineCount, getSnippetSeconds, setSetting } from '@/lib/db';
@@ -55,7 +56,7 @@ export default function SessionScreen() {
     }, []),
   );
 
-  const due = useMemo(() => buildSessionQueue(order, 5000).length, [deck, order]);
+  const due = useMemo(() => buildSessionQueue(order).length, [deck, order]);
 
   const pickMode = (next: string) => {
     const value = next as PromptMode;
@@ -68,14 +69,16 @@ export default function SessionScreen() {
     setSetting('review.order', value);
   };
   const pickSnippet = (next: string) => {
-    const value = Number(next);
+    const value = parseNumericChoice(next);
+    if (value === null) return;
     setSnippet(value);
-    setSetting('snippetSeconds', next);
+    setSetting('snippetSeconds', String(value));
   };
   const pickLines = (next: string) => {
-    const value = Number(next);
+    const value = parseNumericChoice(next);
+    if (value === null) return;
     setLines(value);
-    setSetting('lyrics.lines', next);
+    setSetting('lyrics.lines', String(value));
   };
   const pickDeck = (id: string | null) => {
     setActiveDeck(id);

@@ -45,7 +45,7 @@ import {
 } from '@/lib/session';
 import { useTokens } from '@/theme';
 import { formatDate, formatDuration, releaseYear } from '@/lib/format';
-import { promptRung, type OrderMode } from '@earworm/core';
+import { promptRung, SESSION_LIMIT, type OrderMode } from '@earworm/core';
 
 type Phase = 'listen' | 'revealed';
 
@@ -86,7 +86,7 @@ export default function ReviewScreen() {
   const t = useTokens();
   const insets = useSafeAreaInsets();
   const [config] = useState<SessionConfig>(readConfig);
-  const [queue] = useState<DueRow[]>(() => buildSessionQueue(config.order));
+  const [queue] = useState<DueRow[]>(() => buildSessionQueue(config.order, SESSION_LIMIT));
 
   const [index, setIndex] = useState(0);
   const [phase, setPhase] = useState<Phase>('listen');

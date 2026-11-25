@@ -71,5 +71,8 @@ export async function syncArtistGenres(
       await new Promise((resolve) => setTimeout(resolve, 120));
     }
   }
+  // Genres are replaced by artist id, so the row count can stay equal while
+  // values change. Drop the memo here instead of trusting the count check.
+  memo = null;
   return { artists: unique.length };
 }

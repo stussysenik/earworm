@@ -1,6 +1,11 @@
 // Decks — a deck is a named preset over the review engine, not a copy of
 // anything. Stored in the decks table; the active one lives in meta.
-import { deckSource, type DeckSource } from '@earworm/core';
+import {
+  deckSource,
+  genrePredicate,
+  SESSION_LIMIT,
+  type DeckSource,
+} from '@earworm/core';
 import {
   createDeckRow,
   deleteDeckRow,
@@ -33,7 +38,10 @@ export function dueForDeck(
   strategy: SegmentStrategy,
   now: Date = new Date(),
 ): number {
-  return getDueCards(now, strategy, 10_000, { filter }).length;
+  return getDueCards(now, strategy, SESSION_LIMIT, {
+    filter,
+    genreMatch: genrePredicate(filter.genre, trackMatchesGenre),
+  }).length;
 }
 
 export const DECK_ACTIVE_KEY = 'activeDeckId';

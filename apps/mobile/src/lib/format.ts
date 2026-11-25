@@ -19,9 +19,5 @@ export function formatDuration(ms: number): string {
   return `${minutes}:${String(seconds).padStart(2, '0')}`;
 }
 
-// Spotify precision is day | month | year — the 4-char prefix works for all three.
-export function releaseYear(releaseDate: string | null | undefined): number | null {
-  if (!releaseDate) return null;
-  const year = Number(releaseDate.slice(0, 4));
-  return Number.isFinite(year) && year > 1900 ? year : null;
-}
+// View of the canonical rule in @earworm/core.
+export { releaseYear } from '@earworm/core';
