@@ -17,7 +17,7 @@ online multiplayer quiz mode, plus the Scandinavian design skill. Owner chose
 - [ ] 1.2 — haptics, a11y scrub actions, honest no-audio state
 - [ ] 2.1 — album / year-range / segment / source criteria in the deck builder
 - [ ] 2.2 — deck edit path and due counts that match the session queue
-- [ ] 3.1 — Scandinavian mock + screenshot, owner yes before production edits
+- [x] 3.1 — Scandinavian mock + screenshots ready; owner yes still gates production UI
 - [ ] 3.2 — token-level application and before/after proof
 - [x] 4.0 — duel core, deterministic deal, local transport, Hono room API
 - [ ] 4.1 — local hot-seat duel screen

@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Earworm — interactivity + duel, Scandinavian direction</title>
+<style>
+  :root {
+    --canvas: #fcfcfc; --surface: #f8f8f8; --line: #e1e1e1;
+    --ink: #1c1c1c; --muted: #4a4a4a; --faint: #6b6b6b;
+    --accent: #0078bf; --focus: #0078bf;
+    --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+    --space-6: 24px; --space-8: 32px; --space-12: 48px;
+    --radius: 8px; --row: 60px; --control: 44px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+  body.scandinavian {
+    --canvas: #ffffff; --surface: #ffffff; --line: rgba(0,0,0,.10);
+    --ink: #000000; --muted: rgba(0,0,0,.64); --faint: rgba(0,0,0,.56);
+    --accent: #000000; --focus: #000000;
+    --radius: 6px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--surface); color: var(--ink);
+    font: 400 14px/1.5 var(--font); -webkit-font-smoothing: antialiased;
+  }
+  header {
+    padding: var(--space-8) var(--space-6) var(--space-6);
+    background: var(--canvas); border-bottom: 1px solid var(--line);
+  }
+  h1 { font-size: 22px; font-weight: 500; letter-spacing: -.4px; margin: 0 0 var(--space-2); }
+  .lede { color: var(--muted); max-width: 68ch; margin: 0 0 var(--space-6); }
+  .switch { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .switch button {
+    min-height: var(--control); padding: 0 var(--space-4); border: 0; background: transparent;
+    color: var(--muted); font: 500 13px var(--font); cursor: pointer;
+  }
+  .switch button[aria-pressed="true"] { background: var(--ink); color: var(--canvas); }
+  #zone-note {
+    position: sticky; top: 0; z-index: 5; padding: var(--space-3) var(--space-6);
+    background: var(--canvas); border-bottom: 1px solid var(--line); color: var(--muted);
+    font-size: 13px; min-height: 44px;
+  }
+  #zone-note strong { color: var(--ink); font-weight: 500; }
+  .gallery {
+    display: grid; gap: var(--space-8); padding: var(--space-12) var(--space-6);
+    grid-template-columns: repeat(3, minmax(300px, 380px)); justify-content: center;
+  }
+  @media (max-width: 1100px) { .gallery { grid-template-columns: 1fr; } }
+  .phone {
+    background: var(--canvas); border: 1px solid var(--line); border-radius: var(--radius);
+    min-height: 720px; padding: var(--space-6); position: relative;
+  }
+  .phone > .label { font-size: 11px; letter-spacing: .7px; color: var(--faint); margin-bottom: var(--space-6); }
+  .title { font-size: 17px; font-weight: 500; letter-spacing: -.2px; margin: 0 0 var(--space-6); }
+  .section { margin: 0 0 var(--space-8); }
+  .section > .cap { font-size: 11px; letter-spacing: .7px; color: var(--faint); margin-bottom: var(--space-2); }
+  .row {
+    display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+    min-height: var(--row); border-bottom: 1px solid var(--line); font-size: 14px;
+  }
+  .row .sub { color: var(--muted); font-size: 12px; }
+  .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  .chip {
+    min-height: 36px; padding: 0 var(--space-3); border: 1px solid var(--line);
+    border-radius: var(--radius); background: transparent; color: var(--muted);
+    font: 400 13px var(--font); cursor: pointer;
+  }
+  .chip[aria-pressed="true"] { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
+  .segments { display: flex; border-bottom: 1px solid var(--line); }
+  .segment {
+    flex: 1; min-height: var(--control); background: none; border: 0;
+    border-bottom: 2px solid transparent; color: var(--muted); font: 400 12px var(--font); cursor: pointer;
+  }
+  .segment[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 500; }
+  .numeral { font-size: 56px; line-height: 1.05; letter-spacing: -2.8px; font-weight: 500; }
+  .numeral + .unit { color: var(--muted); font-size: 13px; }
+  .wave { height: 88px; display: flex; align-items: center; gap: 2px; margin: var(--space-6) 0 var(--space-2); }
+  .wave i { flex: 1; background: var(--line); display: block; }
+  .wave i.on { background: var(--ink); }
+  .wave i.head { background: var(--accent); }
+  .track-line { height: 2px; background: var(--line); margin: var(--space-6) 0 var(--space-2); position: relative; }
+  .track-line span { position: absolute; left: 46%; width: 2px; height: 14px; top: -6px; background: var(--accent); }
+  .scale { display: flex; justify-content: space-between; color: var(--faint); font-size: 11px; }
+  .players { display: flex; justify-content: space-between; padding: var(--space-4) 0; border-bottom: 1px solid var(--line); }
+  .players .who { font-size: 15px; }
+  .players .score { font-size: 26px; font-weight: 500; letter-spacing: -.6px; }
+  .grades { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-2); margin-top: var(--space-4); }
+  .grade { min-height: var(--control); border: 1px solid var(--line); background: transparent; border-radius: var(--radius); font: 500 12px var(--font); color: var(--muted); }
+  body.scandinavian .grade { color: var(--ink); }
+  .cta { width: 100%; min-height: var(--control); border: 0; border-radius: var(--radius); background: var(--ink); color: var(--canvas); font: 500 13px var(--font); margin-top: var(--space-4); }
+  .hint { color: var(--faint); font-size: 12px; margin-top: var(--space-3); }
+  [data-zone] { cursor: help; }
+  [data-zone]:hover { outline: 1px dashed var(--faint); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Earworm — interactivity, nerd decks, duel</h1>
+  <p class="lede">Throwaway mock on the app's real token values. Switch between the current chrome and the Scandinavian direction. Click any region for its role, contents and invariant.</p>
+  <div class="switch" role="group" aria-label="Design direction">
+    <button type="button" data-direction="current" aria-pressed="true">Current</button>
+    <button type="button" data-direction="scandinavian" aria-pressed="false">Scandinavian</button>
+  </div>
+</header>
+<div id="zone-note">Click a region to read its contract.</div>
+
+<main class="gallery">
+  <section class="phone" aria-label="Deck builder">
+    <div class="label">01 — Deck builder · musical nerd criteria</div>
+    <h2 class="title" data-zone="Deck name|Editable name, derived from criteria when blank|Never overwrite a name the owner typed">90s shoegaze</h2>
+    <div class="section" data-zone="Artist and album|Free-text facet pickers|Writes artist/album into filter_json, not display strings">
+      <div class="cap">Artist / album</div>
+      <div class="chips"><button class="chip" aria-pressed="true">Slowdive</button><button class="chip">Ride</button><button class="chip">Souvlaki</button></div>
+    </div>
+    <div class="section" data-zone="Era|Decade and release-year range|Year comes from Spotify release_date precision">
+      <div class="cap">Era</div>
+      <div class="chips"><button class="chip" aria-pressed="true">1990s</button><button class="chip">1980s</button><button class="chip">2000s</button><button class="chip">1990—1997</button></div>
+    </div>
+    <div class="section" data-zone="Genre|Normalised genre facets from artist_genres|Genre deck fails closed until genres are synced">
+      <div class="cap">Genre</div>
+      <div class="chips"><button class="chip" aria-pressed="true">shoegaze</button><button class="chip">dream pop</button><button class="chip">indie rock</button></div>
+    </div>
+    <div class="section" data-zone="Sample|Source and segment of the song|Segment identity is track id plus segment index">
+      <div class="cap">Sample</div>
+      <div class="chips"><button class="chip" aria-pressed="true">Spotify</button><button class="chip">Demo</button><button class="chip">Segment 1 of 3</button><button class="chip">Weak only</button></div>
+    </div>
+    <div class="section" data-zone="Due count|Matches currently due for this exact filter|Same queue builder as the review session">
+      <div class="cap">Due now</div>
+      <div><span class="numeral">24</span> <span class="unit">cards</span></div>
+    </div>
+    <button class="cta" type="button" data-zone="Save|Creates or updates the deck, then opens setup|Every field is reversible">Save deck</button>
+  </section>
+
+  <section class="phone" aria-label="Review">
+    <div class="label">02 — Review · responsive scrub</div>
+    <h2 class="title" data-zone="Prompt|Locked song-id or lyrics prompt|Config is read once at mount; no in-loop toggles">When you sleep</h2>
+    <div class="section" data-zone="Waveform|Drag anywhere in the 30s excerpt to preview that window|Visual follows the finger on the UI thread; audio commits on release">
+      <div class="wave" id="wave"></div>
+      <div class="track-line"><span id="head"></span></div>
+      <div class="scale"><span>0:00</span><span>0:15</span><span>0:30</span></div>
+      <p class="hint" id="window-label">Window 12s → 24s · segment 1 of 3</p>
+    </div>
+    <div class="section" data-zone="Segment picker|Choose which segment of the song to study|Selection is persisted per card, not just used as a hash seed">
+      <div class="cap">Segment</div>
+      <div class="segments"><button class="segment" aria-pressed="true">1 · verse</button><button class="segment" aria-pressed="false">2 · chorus</button><button class="segment" aria-pressed="false">3 · outro</button></div>
+    </div>
+    <div class="section" data-zone="Source|Honest audio provenance|Never pretend a demo tone is a real recording">
+      <div class="row"><span>Spotify excerpt</span><span class="sub">verified · 30s</span></div>
+    </div>
+    <div class="grades" data-zone="Grade|Four FSRS grades, one per card|Append-only review log; every grade is reversible by reset of the card">
+      <button class="grade">Again</button><button class="grade">Hard</button><button class="grade">Good</button><button class="grade">Easy</button>
+    </div>
+  </section>
+
+  <section class="phone" aria-label="Duel">
+    <div class="label">03 — Duel · local and online</div>
+    <h2 class="title" data-zone="Room|Four-to-twelve character code, or same-device hot seat|Same seeded deal on every device">
+      ROOM 7K2M
+    </h2>
+    <div class="players" data-zone="Scoreboard|Two players, live scores|First correct answer earns one bonus point">
+      <div><div class="who">Senik</div><div class="score" id="score-a">6</div></div>
+      <div><div class="who">Mira</div><div class="score" id="score-b">4</div></div>
+    </div>
+    <div class="section" data-zone="Question|One prompt from the shared deck|All players see prompts in the same order">
+      <div class="cap">Question 7 / 12</div>
+      <div class="title" style="margin: var(--space-3) 0 0">Hear 10s · name the track</div>
+      <div class="wave" id="duel-wave"></div>
+      <div class="track-line"><span style="left:62%"></span></div>
+    </div>
+    <div class="section" data-zone="Choices|Four answers, one correct|Wrong answers are named, never silent">
+      <div class="chips"><button class="chip" aria-pressed="true">Slowdive — When you sleep</button><button class="chip">Ride — Vapour Trail</button><button class="chip">MBV — Sometimes</button><button class="chip">Cocteau Twins — Cherry coloured funk</button></div>
+    </div>
+    <div class="section" data-zone="Transport|Local hot seat or online room, one interface|Online falls back to hot seat when unreachable">
+      <div class="row"><span>Hot seat</span><span class="sub">Online unavailable</span></div>
+      <div class="row"><span>Progress</span><span class="sub" id="progress">18 / 24</span></div>
+    </div>
+    <button class="cta" type="button" data-zone="Rematch|Re-deal with a new seed|Result is never locked in">Rematch</button>
+  </section>
+</main>
+
+<script>
+  const note = document.getElementById('zone-note');
+  document.querySelectorAll('[data-zone]').forEach((zone) => {
+    zone.addEventListener('click', (event) => {
+      const [role, contents, invariant] = zone.dataset.zone.split('|');
+      note.innerHTML = `<strong>${role}</strong> — ${contents}. Invariant: ${invariant}`;
+      event.stopPropagation();
+    });
+  });
+  document.querySelectorAll('.switch button').forEach((button) => {
+    button.addEventListener('click', () => {
+      const name = button.dataset.direction;
+      document.body.classList.toggle('scandinavian', name === 'scandinavian');
+      document.querySelectorAll('.switch button').forEach((b) =>
+        b.setAttribute('aria-pressed', String(b === button)));
+    });
+  });
+  const bars = (id, seed) => {
+    const root = document.getElementById(id);
+    root.innerHTML = '';
+    for (let i = 0; i < 64; i += 1) {
+      const bar = document.createElement('i');
+      const wave = Math.abs(Math.sin((i + seed) * 0.42)) * 78 + 12;
+      bar.style.height = `${wave}%`;
+      if (i > 28 && i < 48) bar.classList.add('on');
+      if (i === 30) bar.classList.add('head');
+      root.appendChild(bar);
+    }
+  };
+  bars('wave', 0); bars('duel-wave', 7);
+  const wave = document.getElementById('wave');
+  const head = document.getElementById('head');
+  const label = document.getElementById('window-label');
+  const scrub = (event) => {
+    const box = wave.getBoundingClientRect();
+    const ratio = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
+    head.style.left = `${ratio * 100}%`;
+    label.textContent = `Window ${(ratio * 30).toFixed(1)}s → ${Math.min(30, ratio * 30 + 12).toFixed(1)}s · segment 1 of 3`;
+  };
+  wave.addEventListener('pointermove', scrub);
+  wave.addEventListener('pointerdown', scrub);
+</script>
+</body>
+</html>

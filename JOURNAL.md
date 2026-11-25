@@ -1044,3 +1044,16 @@ compile: HTTP 200) — none of it has been seen on a phone (Mullvad; CoreDevice
   api 5/5. No UI code, hosting, accounts or credit spend in this step.
 - Undo: revert this commit.
 
+## 2026-11-25 — Scandinavian mock ready for owner gate
+
+- Applied the installed skill's Quiet direction to a throwaway mock on the
+  app's real token values: `docs/mocks/2026-11-25-interactivity-duel/mock.html`.
+- Captured `shot-current.png`, `shot.png` (desktop) and `shot-mobile.png`
+  (390px) from the rendered page with Chrome DevTools, then inspected both
+  proposal shots: no clipping, no horizontal overflow, hierarchy intact.
+- Mock has clickable region contracts and a live waveform scrub demo;
+  `design.md` records the decisions and what stays (grade state colours,
+  44pt targets, numeral, token export names).
+- Owner yes still gates every production UI edit under §1 of the mandate.
+- Undo: delete the mock folder.
+
