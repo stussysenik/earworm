@@ -7,10 +7,10 @@ import { DEFAULT_TAB_ORDER, readTabOrder } from '@/lib/tabOrder';
 
 type TabIcon = 'today-outline' | 'layers-outline' | 'albums-outline' | 'stats-chart-outline';
 const TABS: Record<string, { label: string; icon: TabIcon }> = {
-  today: { label: 'today', icon: 'today-outline' },
-  decks: { label: 'decks', icon: 'layers-outline' },
-  library: { label: 'library', icon: 'albums-outline' },
-  stats: { label: 'stats', icon: 'stats-chart-outline' },
+  today: { label: 'Today', icon: 'today-outline' },
+  decks: { label: 'Decks', icon: 'layers-outline' },
+  library: { label: 'Library', icon: 'albums-outline' },
+  stats: { label: 'Stats', icon: 'stats-chart-outline' },
 };
 
 // Routes never move. Only the bar's display order is a preference, read at
@@ -59,7 +59,7 @@ export default function TabsLayout() {
                     accessibilityState={accessibilityState}
                     accessibilityHint="Long press to arrange tabs"
                     style={style}
-                    testID={testID}
+                    testID={testID ?? `tab-${name}`}
                   >
                     {children}
                   </Pressable>

@@ -1,0 +1,16 @@
+appId: app.earworm.mobile
+---
+- launchApp:
+    clearState: true
+- takeScreenshot: 01-today
+- tapOn:
+    id: "tab-decks"
+- takeScreenshot: 02-decks
+- tapOn: "Duel"
+- takeScreenshot: 03-duel-lobby
+- tapOn: "Start duel"
+- takeScreenshot: 04-duel-question
+- tapOn: "Play excerpt"
+- tapOn: "Sundial — Wren Assembly"
+- tapOn: "Submit answer"
+- takeScreenshot: 05-after-answer

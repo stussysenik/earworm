@@ -1088,3 +1088,21 @@ compile: HTTP 200) — none of it has been seen on a phone (Mullvad; CoreDevice
   no hosting provisioned, no credits spent).
 - Undo: revert this commit.
 
+## 2026-11-25 — Interaction proof on the simulator
+
+- Tab chrome moved to sentence case and each tab got a stable `tab-<name>`
+  testID, so the E2E flow can address the real native tab bar.
+- Duel questions gained a one-tap excerpt from the generated demo library;
+  `stopPlayback()` runs on question change so the previous clip never bleeds
+  into the next player.
+- `.maestro/decks-and-duel.yaml` launches with cleared state, opens Decks →
+  Duel, starts a duel, plays an excerpt, selects an answer and submits it.
+  `maestro test` passed end-to-end on the booted iPhone 17 Pro Max; the score
+  moved from `0` to `2` and the turn passed to Player 2.
+- Five simulator captures live at
+  `docs/mocks/2026-11-25-interactivity-duel/sim/`; the after-answer frame is
+  the visual proof that a tap changed real state.
+- Verdict 1 PASS — `maestro test` exit 0, all eight steps COMPLETED.
+  2 PASS — `pnpm verify` exit 0 after the flow and captures.
+- Undo: delete the flow, the captures and the tab testID change.
+

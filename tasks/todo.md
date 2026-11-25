@@ -23,7 +23,7 @@ online multiplayer quiz mode, plus the Scandinavian design skill. Owner chose
 - [x] 4.1 — local hot-seat duel screen
 - [x] 5.0 — remote HTTP transport with polling fallback
 - [x] 5.1 — online duel screen + local-first fallback UI
-- [ ] 6 — full gate, visual proof, journal close-out
+- [x] 6 — full gate, visual proof, journal close-out
 
 ## Platform v2 — scalable monorepo (2026-11-22) — plan: docs/superpowers/plans/2026-11-22-scalable-monorepo.md
 

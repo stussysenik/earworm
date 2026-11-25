@@ -15,8 +15,10 @@ import {
 } from '@earworm/core';
 import { A11yPressable } from '@/components/A11yPressable';
 import { Button, Hairline, Numeral, Segments, TabHeader } from '@/components/ui';
+import { getDemoAudioUri } from '@/lib/demoAudio';
 import { getTracks } from '@/lib/db';
 import { buildDuelPrompts } from '@/lib/duel';
+import { playSource, stopPlayback } from '@/lib/player';
 import { useTokens } from '@/theme';
 
 const MODES = ['Hot seat', 'Online'] as const;
@@ -121,6 +123,21 @@ export default function DuelScreen() {
   const playerId = playerIndex === 0 ? 'a' : 'b';
   const players = state?.players ?? [];
   const winner = state ? duelWinner(state) : null;
+  const [clipUri, setClipUri] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    setClipUri(null);
+    if (prompt) {
+      void getDemoAudioUri(prompt.trackId).then((uri) => {
+        if (live) setClipUri(uri);
+      });
+    }
+    return () => {
+      live = false;
+      stopPlayback();
+    };
+  }, [prompt?.id]);
 
   const submit = useCallback(async () => {
     if (!state || !prompt || !selected) return;
@@ -215,6 +232,14 @@ export default function DuelScreen() {
                 <Text style={{ color: t.ink, fontSize: typeScale.title, fontWeight: '500' }}>
                   {players[playerIndex]?.name} · name the track
                 </Text>
+                <Button
+                  title="Play excerpt"
+                  variant="quiet"
+                  disabled={!clipUri}
+                  onPress={() => {
+                    if (clipUri) playSource(clipUri, 0);
+                  }}
+                />
                 {prompt.choiceIds.map((id) => {
                   const track = tracks.find((item) => item.track_id === id);
                   const label = track ? `${track.title} — ${track.artist}` : id;
