@@ -1106,3 +1106,9 @@ compile: HTTP 200) — none of it has been seen on a phone (Mullvad; CoreDevice
   2 PASS — `pnpm verify` exit 0 after the flow and captures.
 - Undo: delete the flow, the captures and the tab testID change.
 
+## 2026-11-27 — portfolio README
+
+- Replaced README.md with a portfolio-style overview derived from the root package.json, workspace layout, and commit history.
+- Evidence: tracked `docs/mocks/2026-11-25-interactivity-duel/shot.png`, a captured design mock — labelled as a mock, not a device capture.
+
+
